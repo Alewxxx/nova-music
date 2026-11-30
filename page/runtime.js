@@ -64,8 +64,25 @@
     };
   };
 
+  // Langue de l'interface ('fr' ou 'en') : envoyée par le launcher (réglage ⋯ → Langue), mémorisée
+  // pour être juste dès le chargement suivant. Par défaut : la langue du système.
+  const LANG_KEY = 'launcher:lang';
+  let lang = (() => {
+    try {
+      const saved = localStorage.getItem(LANG_KEY);
+      if (saved === 'fr' || saved === 'en') return saved;
+    } catch { /* stockage indisponible */ }
+    return String(navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+  })();
+
   const listeners = new Map();
   bridge.on((event, data) => {
+    if (event === 'launcher:lang' && (data === 'fr' || data === 'en')) {
+      const changed = data !== lang;
+      lang = data;
+      try { localStorage.setItem(LANG_KEY, data); } catch { /* ignoré */ }
+      if (!changed) return; // les plugins ne sont prévenus que d'un vrai changement
+    }
     const set = listeners.get(event);
     if (!set) return;
     for (const fn of [...set]) {
@@ -85,6 +102,7 @@
     on,
     whenMusicKit,
     getMusicKit,
+    lang: () => lang,
     nowPlaying: () => describe(getMusicKit()),
     scope: (id) => Object.freeze({ ...api, id, log: (...args) => console.log(`[${id}]`, ...args) }),
   };

@@ -31,7 +31,7 @@ internal static class InputDialog
             BorderStyle = BorderStyle.FixedSingle,
         };
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Location = new Point(244, 104), Size = new Size(86, 30), FlatStyle = FlatStyle.Flat, BackColor = Palette.Accent, ForeColor = Palette.Background };
-        var cancel = new Button { Text = "Annuler", DialogResult = DialogResult.Cancel, Location = new Point(338, 104), Size = new Size(86, 30), FlatStyle = FlatStyle.Flat, BackColor = Palette.Hover, ForeColor = Palette.Text };
+        var cancel = new Button { Text = L.T("Annuler", "Cancel"), DialogResult = DialogResult.Cancel, Location = new Point(338, 104), Size = new Size(86, 30), FlatStyle = FlatStyle.Flat, BackColor = Palette.Hover, ForeColor = Palette.Text };
         ok.FlatAppearance.BorderSize = 0;
         cancel.FlatAppearance.BorderSize = 0;
         form.Controls.AddRange([label, box, ok, cancel]);

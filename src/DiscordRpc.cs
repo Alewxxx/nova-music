@@ -221,7 +221,7 @@ internal sealed class DiscordRpc : IDisposable
         if (url != null && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps
             && u.Host.EndsWith("apple.com", StringComparison.OrdinalIgnoreCase))
         {
-            activity["buttons"] = new JsonArray(new JsonObject { ["label"] = "Écouter sur Apple Music", ["url"] = url });
+            activity["buttons"] = new JsonArray(new JsonObject { ["label"] = L.T("Écouter sur Apple Music", "Listen on Apple Music"), ["url"] = url });
         }
         return activity;
     }

@@ -103,9 +103,14 @@
     setQueue: async (opts) => console.log('[mock] setQueue', opts),
     api: { music: async (path, params) => { await new Promise((r) => setTimeout(r, 120)); return { data: route(path, params) }; } },
   };
+  // Langue : ?lang=en dans l'adresse, ou mockSetLang('en') dans la console pour changer à la volée.
+  let lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'fr';
+  const handlers = {};
+  window.mockSetLang = (l) => { lang = l; (handlers['launcher:lang'] || []).forEach((fn) => fn(l)); };
   window.mockLauncher = {
     emit: (ev, data) => console.log('[mock] emit', ev, data),
-    on: () => () => {},
+    on: (ev, fn) => { (handlers[ev] ||= []).push(fn); return () => {}; },
+    lang: () => lang,
     whenMusicKit: () => Promise.resolve(mk),
     getMusicKit: () => mk,
     nowPlaying: () => null,

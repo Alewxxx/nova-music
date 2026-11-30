@@ -2,11 +2,82 @@
 // Seule la barre de lecture d'Apple (en bas) est conservée.
 //   Ctrl+K ou /  : rechercher        Échap : retour        Espace : lecture / pause
 //   F7           : basculer vers l'interface d'Apple (et revenir)
-// Fluidité : données mises en cache, rendu progressif, images différées, lignes hors écran non rendues.
+// Fluidité : données mises en cache, rendu progressif, images différées.
+// Langues : français et anglais (STR ci-dessous), selon le réglage ⋯ → Langue du launcher.
 
 const OFF_KEY = 'nova:off';
 const SORT_KEY = 'nova:sort';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ------------------------------------------------------------------ textes (fr / en)
+const STR = {
+  fr: {
+    searchPh: 'Rechercher un titre, un artiste, une playlist…',
+    tabPlaylists: 'Playlists', tabRecents: 'Récents',
+    back: 'Retour (Échap)', menu: 'Menu', minimize: 'Réduire', maximize: 'Agrandir', restore: 'Restaurer', close: 'Fermer',
+    focus: 'Vue Focus (F9)', toApple: "Basculer vers l'interface d'Apple (F7)", backToNova: '← Revenir à Nova',
+    playFailed: 'Lecture impossible', loadFailed: "Oups, ça n'a pas chargé",
+    secAlbums: 'Albums', secSingles: 'Singles et EP', secLive: 'Live', secCompilations: 'Compilations',
+    secAppearsOn: 'Apparaît sur', secPlaylists: 'Playlists', secSimilar: 'Artistes similaires',
+    seeAll: 'Tout voir', yourPlaylist: 'Ta playlist', playlist: 'Playlist', station: 'Station', artist: 'Artiste',
+    play: 'Lecture', shuffle: 'Aléatoire', artistNotFound: 'Artiste introuvable', albumNotFound: 'Album introuvable',
+    colTitle: 'Titre', colAlbum: 'Album', colTime: 'Durée', explicit: 'Explicite',
+    goTo: (n) => `Voir ${n}`, goToAlbum: (n) => `Voir l'album ${n}`,
+    signInTitle: 'Connecte-toi à Apple Music',
+    signInText: 'Pour retrouver tes playlists. La recherche marche déjà sans connexion.',
+    signIn: 'Se connecter',
+    sortRecent: 'Modifiées récemment', sortAz: 'De A à Z', loading: 'Chargement…',
+    myPlaylists: 'Mes playlists', nPlaylists: (n) => `${n} playlist${n > 1 ? 's' : ''}`, noPlaylists: 'Aucune playlist pour le moment.',
+    recentTitle: 'Écouté récemment', recentSub: 'Albums, playlists et stations', recentEmpty: "Rien d'écouté récemment.",
+    albumEmpty: 'Cet album est vide.', playlistEmpty: 'Cette playlist est vide.',
+    nSongs: (n) => `${n} titre${n > 1 ? 's' : ''}`,
+    releasedOn: (d) => `Sortie le ${d}`, updatedOn: (d) => `Mise à jour le ${d}`,
+    topSongs: 'Titres populaires', latestRelease: 'Dernière sortie', noSongs: 'Aucun titre.',
+    noReleases: 'Aucune sortie trouvée.', backTo: (n) => `Revenir à ${n}`, nothingHere: 'Rien ici.',
+    fAll: 'Tout', fSongs: 'Titres', fArtists: 'Artistes', fAlbums: 'Albums', fPlaylists: 'Playlists', fLibrary: 'Ma bibliothèque',
+    searchKicker: 'Recherche', quote: (s) => `« ${s} »`,
+    topResult: 'Meilleur résultat', topResults: 'Meilleurs résultats', yourPlaylists: 'Tes playlists',
+    inLibrary: 'Dans ta bibliothèque', noResults: 'Aucun résultat.', noResultsShort: 'Aucun résultat',
+    showAll: (s) => `Afficher tous les résultats pour « ${s} »`, searching: 'Recherche…', nowPlaying: (s) => `Lecture : ${s}`,
+    kArtist: 'Artiste', kAlbum: 'Album', kPlaylist: 'Playlist', kSong: 'Titre', kStation: 'Station', kYourPlaylist: 'Ta playlist',
+  },
+  en: {
+    searchPh: 'Search songs, artists, playlists…',
+    tabPlaylists: 'Playlists', tabRecents: 'Recent',
+    back: 'Back (Esc)', menu: 'Menu', minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close',
+    focus: 'Focus view (F9)', toApple: "Switch to Apple's interface (F7)", backToNova: '← Back to Nova',
+    playFailed: "Couldn't play this", loadFailed: "Oops, this didn't load",
+    secAlbums: 'Albums', secSingles: 'Singles & EPs', secLive: 'Live', secCompilations: 'Compilations',
+    secAppearsOn: 'Appears on', secPlaylists: 'Playlists', secSimilar: 'Similar artists',
+    seeAll: 'See all', yourPlaylist: 'Your playlist', playlist: 'Playlist', station: 'Station', artist: 'Artist',
+    play: 'Play', shuffle: 'Shuffle', artistNotFound: 'Artist not found', albumNotFound: 'Album not found',
+    colTitle: 'Title', colAlbum: 'Album', colTime: 'Time', explicit: 'Explicit',
+    goTo: (n) => `Go to ${n}`, goToAlbum: (n) => `Go to album ${n}`,
+    signInTitle: 'Sign in to Apple Music',
+    signInText: 'To see your playlists. Search already works without signing in.',
+    signIn: 'Sign in',
+    sortRecent: 'Recently modified', sortAz: 'A to Z', loading: 'Loading…',
+    myPlaylists: 'My playlists', nPlaylists: (n) => `${n} playlist${n === 1 ? '' : 's'}`, noPlaylists: 'No playlists yet.',
+    recentTitle: 'Recently played', recentSub: 'Albums, playlists and stations', recentEmpty: 'Nothing played recently.',
+    albumEmpty: 'This album is empty.', playlistEmpty: 'This playlist is empty.',
+    nSongs: (n) => `${n} song${n === 1 ? '' : 's'}`,
+    releasedOn: (d) => `Released ${d}`, updatedOn: (d) => `Updated ${d}`,
+    topSongs: 'Top songs', latestRelease: 'Latest release', noSongs: 'No songs.',
+    noReleases: 'No releases found.', backTo: (n) => `Back to ${n}`, nothingHere: 'Nothing here.',
+    fAll: 'All', fSongs: 'Songs', fArtists: 'Artists', fAlbums: 'Albums', fPlaylists: 'Playlists', fLibrary: 'My library',
+    searchKicker: 'Search', quote: (s) => `“${s}”`,
+    topResult: 'Top result', topResults: 'Top results', yourPlaylists: 'Your playlists',
+    inLibrary: 'In your library', noResults: 'No results.', noResultsShort: 'No results',
+    showAll: (s) => `Show all results for “${s}”`, searching: 'Searching…', nowPlaying: (s) => `Playing: ${s}`,
+    kArtist: 'Artist', kAlbum: 'Album', kPlaylist: 'Playlist', kSong: 'Song', kStation: 'Station', kYourPlaylist: 'Your playlist',
+  },
+};
+let LANG = typeof launcher.lang === 'function' ? launcher.lang() : 'fr';
+const t = (key, ...args) => {
+  const v = (STR[LANG] || STR.fr)[key] ?? STR.fr[key] ?? key;
+  return typeof v === 'function' ? v(...args) : v;
+};
+const locale = () => (LANG === 'fr' ? 'fr-FR' : 'en-US');
 
 // ------------------------------------------------------------------ activation (le plus tôt possible)
 const readOff = () => { try { return localStorage.getItem(OFF_KEY) === '1'; } catch { return false; } };
@@ -73,9 +144,14 @@ const fmtTime = (ms) => {
 };
 const fmtTotal = (ms) => {
   const m = Math.round((ms || 0) / 60000);
-  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
+  const hr = LANG === 'fr' ? 'h' : 'hr';
+  return m >= 60 ? `${Math.floor(m / 60)} ${hr} ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
 };
-const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+const fmtDate = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
+};
 const stripTags = (s) => String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -197,25 +273,25 @@ const playWith = async (attempts, shuffle = false) => {
       lastError = e;
     }
   }
-  toast('Lecture impossible');
+  toast(t('playFailed'));
   diag('play', { error: String(lastError?.message || lastError) });
   return false;
 };
 
 const playItem = (it, shuffle = false) => {
-  const t = it.type;
-  if (t === 'songs' || t === 'library-songs') return playWith([{ song: it.id }]);
-  if (t === 'stations') return playWith([{ station: it.id }]);
-  if (t === 'artists') {
+  const ty = it.type;
+  if (ty === 'songs' || ty === 'library-songs') return playWith([{ song: it.id }]);
+  if (ty === 'stations') return playWith([{ station: it.id }]);
+  if (ty === 'artists') {
     return playWith([async () => {
       const r = await api(`/v1/catalog/${sf()}/artists/${it.id}`, { views: 'top-songs' });
       return { songs: (r.data?.[0]?.views?.['top-songs']?.data || []).map((s) => s.id) };
     }], shuffle);
   }
-  const kind = t.includes('album') ? 'album' : 'playlist';
+  const kind = ty.includes('album') ? 'album' : 'playlist';
   return playWith([
     { [kind]: it.id },
-    async () => ({ songs: (await loadCollection(t, it.id)).tracks.map((x) => x.id) }),
+    async () => ({ songs: (await loadCollection(ty, it.id)).tracks.map((x) => x.id) }),
   ], shuffle);
 };
 
@@ -227,46 +303,59 @@ const playingIds = () => {
 };
 
 // ------------------------------------------------------------------ structure de l'interface
+// Les textes de la barre du haut sont posés par applyChromeText() (et remis à jour si la langue change).
 const main = h('main', { id: 'nx-main' });
-const searchInput = h('input', {
-  type: 'search', placeholder: 'Rechercher un titre, un artiste, une playlist…', spellcheck: false, autocomplete: 'off',
-});
+const searchInput = h('input', { type: 'search', spellcheck: false, autocomplete: 'off' });
 const tabs = {
-  playlists: h('button', { class: 'nx-tab', textContent: 'Playlists', onclick: () => go({ name: 'playlists' }, { root: true }) }),
-  recents: h('button', { class: 'nx-tab', textContent: 'Récents', onclick: () => go({ name: 'recents' }, { root: true }) }),
+  playlists: h('button', { class: 'nx-tab', onclick: () => go({ name: 'playlists' }, { root: true }) }),
+  recents: h('button', { class: 'nx-tab', onclick: () => go({ name: 'recents' }, { root: true }) }),
 };
 const searchBox = h('label', { class: 'nx-search' }, icon('search'), searchInput, h('kbd', { textContent: 'Ctrl K' }));
-const backBtn = h('button', { class: 'nx-icon-btn nx-back', title: 'Retour (Échap)', onclick: () => back() }, icon('back'));
-const maxBtn = h('button', { class: 'nx-win-btn', title: 'Agrandir', onclick: () => launcher.emit('window:maximize') }, icon('maximize'));
+// La flèche retour garde toujours sa place (grisée sans historique) : rien ne bouge en haut à gauche.
+const backBtn = h('button', { class: 'nx-icon-btn nx-back', onclick: () => back() }, icon('back'));
+const focusBtn = h('button', { class: 'nx-icon-btn', onclick: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F9' })) }, icon('focus'));
+const appleBtn = h('button', { class: 'nx-pill-btn', textContent: 'Apple', onclick: () => setActive(false) });
+const menuBtn = h('button', { class: 'nx-win-btn', onclick: () => launcher.emit('window:menu') }, icon('more'));
+const minBtn = h('button', { class: 'nx-win-btn', onclick: () => launcher.emit('window:minimize') }, icon('minimize'));
+const maxBtn = h('button', { class: 'nx-win-btn', onclick: () => launcher.emit('window:maximize') }, icon('maximize'));
+const closeBtn = h('button', { class: 'nx-win-btn nx-win-close', onclick: () => launcher.emit('window:close') }, icon('close'));
 const app = h('div', { id: 'nx-app' },
   h('header', { id: 'nx-top' },
     h('div', { class: 'nx-top-left' },
       backBtn,
-      h('div', { class: 'nx-brand' }, h('i'), 'nova'),
+      h('div', { class: 'nx-brand', textContent: 'nova' }),
       h('nav', { class: 'nx-tabs' }, tabs.playlists, tabs.recents)),
     searchBox,
     h('div', { class: 'nx-top-right' },
-      h('button', {
-        class: 'nx-icon-btn', title: 'Vue Focus (F9)',
-        onclick: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F9' })),
-      }, icon('focus')),
-      h('button', { class: 'nx-pill-btn', title: "Basculer vers l'interface d'Apple (F7)", textContent: 'Apple', onclick: () => setActive(false) }),
-      h('div', { class: 'nx-win' },
-        h('button', { class: 'nx-win-btn', title: 'Menu', onclick: () => launcher.emit('window:menu') }, icon('more')),
-        h('button', { class: 'nx-win-btn', title: 'Réduire', onclick: () => launcher.emit('window:minimize') }, icon('minimize')),
-        maxBtn,
-        h('button', { class: 'nx-win-btn nx-win-close', title: 'Fermer', onclick: () => launcher.emit('window:close') }, icon('close'))))),
+      focusBtn,
+      appleBtn,
+      h('div', { class: 'nx-win' }, menuBtn, minBtn, maxBtn, closeBtn))),
   main,
   toastEl);
+const appleReturn = h('button', { id: 'nx-return', title: 'F7', onclick: () => setActive(true) });
+
+let maximized = false;
+const applyChromeText = () => {
+  searchInput.placeholder = t('searchPh');
+  tabs.playlists.textContent = t('tabPlaylists');
+  tabs.recents.textContent = t('tabRecents');
+  backBtn.title = t('back');
+  focusBtn.title = t('focus');
+  appleBtn.title = t('toApple');
+  menuBtn.title = t('menu');
+  minBtn.title = t('minimize');
+  maxBtn.title = maximized ? t('restore') : t('maximize');
+  closeBtn.title = t('close');
+  appleReturn.textContent = t('backToNova');
+};
+applyChromeText();
 
 // Bouton agrandir / restaurer, mis à jour quand la fenêtre change d'état.
 launcher.on('window:state', (s) => {
-  const max = !!s?.maximized;
-  maxBtn.replaceChildren(icon(max ? 'restore' : 'maximize'));
-  maxBtn.title = max ? 'Restaurer' : 'Agrandir';
+  maximized = !!s?.maximized;
+  maxBtn.replaceChildren(icon(maximized ? 'restore' : 'maximize'));
+  maxBtn.title = maximized ? t('restore') : t('maximize');
 });
-
-const appleReturn = h('button', { id: 'nx-return', textContent: '← Revenir à Nova', title: 'F7', onclick: () => setActive(true) });
 
 // ------------------------------------------------------------------ navigation
 const stack = [];
@@ -276,6 +365,7 @@ let token = 0;
 const updateChrome = () => {
   for (const [name, btn] of Object.entries(tabs)) btn.classList.toggle('on', current?.name === name);
   backBtn.classList.toggle('on', stack.length > 0);
+  backBtn.disabled = stack.length === 0;
 };
 
 const render = (view) => {
@@ -290,7 +380,7 @@ const render = (view) => {
       .then(() => { if (alive() && view.scroll) main.scrollTop = view.scroll; })
       .catch((e) => {
         if (!alive()) return;
-        main.append(h('div', { class: 'nx-empty' }, h('h2', { textContent: 'Oups, ça n\'a pas chargé' }), h('p', { textContent: String(e?.message || e) })));
+        main.append(h('div', { class: 'nx-empty' }, h('h2', { textContent: t('loadFailed') }), h('p', { textContent: String(e?.message || e) })));
         diag('view', { view: view.name, error: String(e?.message || e) });
       });
   };
@@ -304,7 +394,7 @@ const render = (view) => {
   }
 };
 
-// root : onglet principal (vide l'historique) ; replace : remplace la vue courante (ex. recherche en cours de frappe)
+// root : onglet principal (vide l'historique) ; replace : remplace la vue courante (ex. filtre de recherche)
 const go = (view, { root = false, replace = false } = {}) => {
   if (root) stack.length = 0;
   else if (current && !replace) {
@@ -328,37 +418,43 @@ const open = (it) => {
 };
 
 // ------------------------------------------------------------------ composants
-// Type de sortie d'après les infos d'Apple (« - Single » / « - EP » en fin de nom).
+// Type de sortie d'après les infos d'Apple (« - Single » / « - EP » en fin de nom). Mêmes mots en anglais.
 const releaseKind = (a) => (a.isSingle || / - Single$/.test(a.name || '') ? 'Single'
   : / - EP$/.test(a.name || '') ? 'EP' : a.isCompilation ? 'Compilation' : 'Album');
 const cleanName = (n) => String(n || '').replace(/ - (Single|EP)$/, '');
 
-// Sections de la page artiste : [vue Apple, titre, contexte des cartes].
+// Sections de la page artiste : [vue Apple, clé du titre, contexte des cartes].
 // 'release' : sorties de l'artiste lui-même → la carte affiche « Single · 2024 » plutôt que l'artiste.
 const ARTIST_SECTIONS = [
-  ['full-albums', 'Albums', 'release'],
-  ['singles', 'Singles et EP', 'release'],
-  ['live-albums', 'Live', 'release'],
-  ['compilation-albums', 'Compilations', 'release'],
-  ['appears-on-albums', 'Apparaît sur'],
-  ['featured-playlists', 'Playlists'],
-  ['similar-artists', 'Artistes similaires'],
+  ['full-albums', 'secAlbums', 'release'],
+  ['singles', 'secSingles', 'release'],
+  ['live-albums', 'secLive', 'release'],
+  ['compilation-albums', 'secCompilations', 'release'],
+  ['appears-on-albums', 'secAppearsOn'],
+  ['featured-playlists', 'secPlaylists'],
+  ['similar-artists', 'secSimilar'],
 ];
 const ARTIST_VIEWS = ['top-songs', 'latest-release', ...ARTIST_SECTIONS.map(([k]) => k)];
-const moreBtn = (onClick) => h('button', { class: 'nx-more', textContent: 'Tout voir', onclick: onClick });
+const moreBtn = (onClick) => h('button', { class: 'nx-more', textContent: t('seeAll'), onclick: onClick });
+
+const KIND_KEYS = {
+  artists: 'kArtist', albums: 'kAlbum', playlists: 'kPlaylist', songs: 'kSong', stations: 'kStation',
+  'library-songs': 'kSong', 'library-albums': 'kAlbum', 'library-playlists': 'kYourPlaylist',
+};
+const kindLabel = (type) => (KIND_KEYS[type] ? t(KIND_KEYS[type]) : '');
 
 const toItem = (r, ctx) => {
   const a = r.attributes || {};
   const isArtist = r.type === 'artists';
   const year = a.releaseDate?.slice(0, 4);
   let sub = '';
-  if (r.type.includes('playlist')) sub = a.curatorName || (r.type === 'library-playlists' ? 'Ta playlist' : 'Playlist');
+  if (r.type.includes('playlist')) sub = a.curatorName || (r.type === 'library-playlists' ? t('yourPlaylist') : t('playlist'));
   else if (r.type.includes('album')) {
     sub = (ctx === 'release' ? [releaseKind(a), year] : [a.artistName, year]).filter(Boolean).join(' · ');
     return { type: r.type, id: r.id, name: cleanName(a.name) || '—', sub, artwork: a.artwork, round: false };
   }
-  else if (r.type === 'stations') sub = 'Station';
-  else if (isArtist) sub = a.genreNames?.[0] || 'Artiste';
+  else if (r.type === 'stations') sub = t('station');
+  else if (isArtist) sub = a.genreNames?.[0] || t('artist');
   else sub = a.artistName || '';
   return { type: r.type, id: r.id, name: a.name || '—', sub, artwork: a.artwork, round: isArtist };
 };
@@ -370,7 +466,7 @@ const card = (it, eager = false) => h('div', {
 },
 h('div', { class: 'nx-card-art' },
   artBox(it.artwork, it.name, 240, '', eager),
-  h('button', { class: 'nx-card-play', title: 'Lecture', onclick: (e) => { e.stopPropagation(); playItem(it); } }, icon('play'))),
+  h('button', { class: 'nx-card-play', title: t('play'), onclick: (e) => { e.stopPropagation(); playItem(it); } }, icon('play'))),
 h('div', { class: 'nx-card-title', textContent: it.name, title: it.name }),
 it.sub ? h('div', { class: 'nx-card-sub', textContent: it.sub }) : null);
 
@@ -389,18 +485,13 @@ const syncPlaying = () => {
 };
 
 // ------------------------------------------------------------------ liens artiste / album
-const fmtDate = (iso) => {
-  if (!iso) return '';
-  const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-};
-const catalogSongId = (t) => (t.type === 'songs' ? t.id : t.attributes?.playParams?.catalogId) || null;
+const catalogSongId = (tr) => (tr.type === 'songs' ? tr.id : tr.attributes?.playParams?.catalogId) || null;
 
 // Artistes / album d'un morceau : relation déjà fournie, sinon demandée au catalogue (mise en cache).
-const songRelation = async (t, rel) => {
-  const own = t.relationships?.[rel]?.data;
+const songRelation = async (tr, rel) => {
+  const own = tr.relationships?.[rel]?.data;
   if (own?.length && own[0].attributes) return own;
-  const id = catalogSongId(t);
+  const id = catalogSongId(tr);
   if (!id) return own || [];
   return (await api(`/v1/catalog/${sf()}/songs/${id}/${rel}`)).data || [];
 };
@@ -419,21 +510,21 @@ document.addEventListener('mousedown', (e) => { if (!picker.contains(e.target)) 
 
 const openArtists = (artists, x, y) => {
   const list = artists.filter((a) => a?.id);
-  if (!list.length) { toast('Artiste introuvable'); return; }
+  if (!list.length) { toast(t('artistNotFound')); return; }
   const go1 = (a) => open({ type: 'artists', id: a.id, name: a.attributes?.name || '', artwork: a.attributes?.artwork });
   if (list.length === 1) go1(list[0]);
-  else showPicker(x, y, list.map((a) => ({ label: a.attributes?.name || 'Artiste', run: () => go1(a) })));
+  else showPicker(x, y, list.map((a) => ({ label: a.attributes?.name || t('artist'), run: () => go1(a) })));
 };
-const openArtistOf = async (t, e) => {
+const openArtistOf = async (tr, e) => {
   const { clientX: x, clientY: y } = e;
-  try { openArtists(await songRelation(t, 'artists'), x, y); } catch { toast('Artiste introuvable'); }
+  try { openArtists(await songRelation(tr, 'artists'), x, y); } catch { toast(t('artistNotFound')); }
 };
-const openAlbumOf = async (t) => {
+const openAlbumOf = async (tr) => {
   try {
-    const al = (await songRelation(t, 'albums'))[0];
-    if (al) open({ type: 'albums', id: al.id, name: al.attributes?.name || t.attributes?.albumName || '', artwork: al.attributes?.artwork });
-    else toast('Album introuvable');
-  } catch { toast('Album introuvable'); }
+    const al = (await songRelation(tr, 'albums'))[0];
+    if (al) open({ type: 'albums', id: al.id, name: al.attributes?.name || tr.attributes?.albumName || '', artwork: al.attributes?.artwork });
+    else toast(t('albumNotFound'));
+  } catch { toast(t('albumNotFound')); }
 };
 const link = (text, onClick, title) => h('span', {
   class: 'nx-link', textContent: text, title: title || text,
@@ -445,20 +536,20 @@ const link = (text, onClick, title) => h('span', {
 const trackList = ({ showArt = true, showAlbum = true, albumMode = false, onPlay }) => {
   const list = h('div', { class: `nx-tracks${showAlbum ? '' : ' nx-tracks--noalbum'}` },
     h('div', { class: 'nx-row nx-row--head' },
-      h('div', { textContent: '#' }), h('div', { textContent: 'Titre' }),
-      showAlbum ? h('div', { textContent: 'Album' }) : null, h('div', { textContent: 'Durée' })),
+      h('div', { textContent: '#' }), h('div', { textContent: t('colTitle') }),
+      showAlbum ? h('div', { textContent: t('colAlbum') }) : null, h('div', { textContent: t('colTime') })),
     skeletonRows(8));
   let rendered = 0;
   const append = (tracks) => {
     if (rendered === 0) list.querySelectorAll('.nx-skel').forEach((s) => s.remove());
     const frag = document.createDocumentFragment();
     for (let i = rendered; i < tracks.length; i++) {
-      const t = tracks[i];
-      const a = t.attributes || {};
+      const tr = tracks[i];
+      const a = tr.attributes || {};
       const pp = a.playParams || {};
       const num = albumMode && a.trackNumber ? a.trackNumber : i + 1;
       frag.append(h('div', {
-        class: 'nx-row', dataset: { ids: [t.id, pp.id, pp.catalogId].filter(Boolean).join('|') },
+        class: 'nx-row', dataset: { ids: [tr.id, pp.id, pp.catalogId].filter(Boolean).join('|') },
         onclick: () => onPlay(i),
       },
       h('div', { class: 'nx-num' }, h('span', { textContent: String(num) }), h('i', { class: 'nx-eq' }, h('b'), h('b'), h('b')), icon('play')),
@@ -467,9 +558,9 @@ const trackList = ({ showArt = true, showAlbum = true, albumMode = false, onPlay
         h('div', { class: 'nx-track-text' },
           h('div', { class: 'nx-track-name' },
             h('span', { textContent: a.name || '—', title: a.name || '' }),
-            a.contentRating === 'explicit' ? h('b', { class: 'nx-explicit', textContent: 'E', title: 'Explicite' }) : null),
-          h('div', { class: 'nx-track-artist' }, a.artistName ? link(a.artistName, (e) => openArtistOf(t, e), `Voir ${a.artistName}`) : ''))),
-      showAlbum ? h('div', { class: 'nx-track-album' }, a.albumName ? link(a.albumName, () => openAlbumOf(t), `Voir l'album ${a.albumName}`) : '') : null,
+            a.contentRating === 'explicit' ? h('b', { class: 'nx-explicit', textContent: 'E', title: t('explicit') }) : null),
+          h('div', { class: 'nx-track-artist' }, a.artistName ? link(a.artistName, (e) => openArtistOf(tr, e), t('goTo', a.artistName)) : ''))),
+      showAlbum ? h('div', { class: 'nx-track-album' }, a.albumName ? link(a.albumName, () => openAlbumOf(tr), t('goToAlbum', a.albumName)) : '') : null,
       h('div', { class: 'nx-dur', textContent: fmtTime(a.durationInMillis) })));
     }
     rendered = tracks.length;
@@ -485,43 +576,43 @@ const trackList = ({ showArt = true, showAlbum = true, albumMode = false, onPlay
 
 // ------------------------------------------------------------------ vues
 const signIn = () => h('div', { class: 'nx-empty nx-signin' },
-  h('div', { class: 'nx-brand nx-brand--big' }, h('i'), 'nova'),
-  h('h2', { textContent: 'Connecte-toi à Apple Music' }),
-  h('p', { textContent: 'Pour retrouver tes playlists. La recherche marche déjà sans connexion.' }),
-  h('button', { class: 'nx-btn nx-btn--primary', textContent: 'Se connecter', onclick: () => mk.authorize().catch(() => {}) }));
+  h('div', { class: 'nx-brand nx-brand--big', textContent: 'nova' }),
+  h('h2', { textContent: t('signInTitle') }),
+  h('p', { textContent: t('signInText') }),
+  h('button', { class: 'nx-btn nx-btn--primary', textContent: t('signIn'), onclick: () => mk.authorize().catch(() => {}) }));
 
 const VIEWS = {
   async playlists(view, alive) {
     if (!mk.isAuthorized) { main.append(signIn()); return; }
     const sortMode = (() => { try { return localStorage.getItem(SORT_KEY) || 'recent'; } catch { return 'recent'; } })();
-    const sub = h('p', { class: 'nx-sub', textContent: 'Chargement…' });
+    const sub = h('p', { class: 'nx-sub', textContent: t('loading') });
     const select = h('select', {
       class: 'nx-select',
       onchange: () => { try { localStorage.setItem(SORT_KEY, select.value); } catch { /* ignoré */ } go({ name: 'playlists' }, { replace: true }); },
     },
-    h('option', { value: 'recent', textContent: 'Modifiées récemment', selected: sortMode === 'recent' }),
-    h('option', { value: 'az', textContent: 'De A à Z', selected: sortMode === 'az' }));
+    h('option', { value: 'recent', textContent: t('sortRecent'), selected: sortMode === 'recent' }),
+    h('option', { value: 'az', textContent: t('sortAz'), selected: sortMode === 'az' }));
     const grid = h('div', { class: 'nx-grid' }, skeletonCards(12));
-    main.append(h('header', { class: 'nx-head' }, h('div', null, h('h1', { textContent: 'Mes playlists' }), sub), select), grid);
+    main.append(h('header', { class: 'nx-head' }, h('div', null, h('h1', { textContent: t('myPlaylists') }), sub), select), grid);
 
     const items = await libraryPlaylists();
     if (!alive()) return;
     const time = (p) => Date.parse(p.attributes?.lastModifiedDate || p.attributes?.dateAdded || 0) || 0;
     const sorted = [...items].sort(sortMode === 'az'
-      ? (a, b) => (a.attributes?.name || '').localeCompare(b.attributes?.name || '', 'fr', { sensitivity: 'base' })
+      ? (a, b) => (a.attributes?.name || '').localeCompare(b.attributes?.name || '', LANG, { sensitivity: 'base' })
       : (a, b) => time(b) - time(a));
-    sub.textContent = plural(items.length, 'playlist');
-    grid.replaceChildren(...(sorted.length ? sorted.map((p, i) => card(toItem(p), i < 12)) : [h('div', { class: 'nx-empty nx-empty--small', textContent: 'Aucune playlist pour le moment.' })]));
+    sub.textContent = t('nPlaylists', items.length);
+    grid.replaceChildren(...(sorted.length ? sorted.map((p, i) => card(toItem(p), i < 12)) : [h('div', { class: 'nx-empty nx-empty--small', textContent: t('noPlaylists') })]));
   },
 
   async recents(view, alive) {
     if (!mk.isAuthorized) { main.append(signIn()); return; }
     const grid = h('div', { class: 'nx-grid' }, skeletonCards(12));
-    main.append(h('header', { class: 'nx-head' }, h('div', null, h('h1', { textContent: 'Écouté récemment' }), h('p', { class: 'nx-sub', textContent: 'Albums, playlists et stations' }))), grid);
+    main.append(h('header', { class: 'nx-head' }, h('div', null, h('h1', { textContent: t('recentTitle') }), h('p', { class: 'nx-sub', textContent: t('recentSub') }))), grid);
     const first = await api('/v1/me/recent/played', { limit: 10 }, 60 * 1000);
     const items = await paged(first, { limit: 10 }, 30);
     if (!alive()) return;
-    grid.replaceChildren(...(items.length ? items.map((r, i) => card(toItem(r), i < 12)) : [h('div', { class: 'nx-empty nx-empty--small', textContent: 'Rien d\'écouté récemment.' })]));
+    grid.replaceChildren(...(items.length ? items.map((r, i) => card(toItem(r), i < 12)) : [h('div', { class: 'nx-empty nx-empty--small', textContent: t('recentEmpty') })]));
   },
 
   async collection(view, alive) {
@@ -529,30 +620,30 @@ const VIEWS = {
     const isAlbum = view.type.includes('album');
     const artHolder = h('div', { class: 'nx-hero-art' }, artBox(seed.artwork, seed.name, 320, '', true));
     const title = h('h1', { textContent: seed.name || '' });
-    const kicker = h('div', { class: 'nx-kicker', textContent: isAlbum ? 'Album' : 'Playlist' });
+    const kicker = h('div', { class: 'nx-kicker', textContent: isAlbum ? t('kAlbum') : t('kPlaylist') });
     const byline = h('div', { class: 'nx-byline' });
     const desc = h('p', { class: 'nx-desc' });
     const meta = h('div', { class: 'nx-meta' });
     const footnote = h('div', { class: 'nx-footnote' });
+    let tracks = [];
+    const kind = isAlbum ? 'album' : 'playlist';
+    const playFrom = (index, shuffle) => playWith([
+      { [kind]: view.id, startWith: index },
+      () => (tracks.length ? { songs: tracks.map((x) => x.id), startWith: index } : null),
+    ], shuffle);
     const hero = h('section', { class: 'nx-hero' },
       h('div', { class: 'nx-hero-bg' }),
       artHolder,
       h('div', { class: 'nx-hero-text' }, kicker, title, byline, desc, meta,
         h('div', { class: 'nx-actions' },
-          h('button', { class: 'nx-btn nx-btn--primary', onclick: () => playFrom(0, false) }, icon('play'), 'Lecture'),
-          h('button', { class: 'nx-btn', onclick: () => playFrom(undefined, true) }, icon('shuffle'), 'Aléatoire'))));
+          h('button', { class: 'nx-btn nx-btn--primary', onclick: () => playFrom(0, false) }, icon('play'), t('play')),
+          h('button', { class: 'nx-btn', onclick: () => playFrom(undefined, true) }, icon('shuffle'), t('shuffle')))));
     const setHeroArt = (artwork) => {
       const url = artUrl(artwork, 120);
       if (url) hero.querySelector('.nx-hero-bg').style.backgroundImage = `url("${url}")`;
     };
     setHeroArt(seed.artwork);
 
-    let tracks = [];
-    const kind = isAlbum ? 'album' : 'playlist';
-    const playFrom = (index, shuffle) => playWith([
-      { [kind]: view.id, startWith: index },
-      () => (tracks.length ? { songs: tracks.map((t) => t.id), startWith: index } : null),
-    ], shuffle);
     const list = trackList({ showArt: !isAlbum, showAlbum: !isAlbum, albumMode: isAlbum, onPlay: (i) => playFrom(i, false) });
     main.append(hero, list.el, footnote);
 
@@ -563,18 +654,17 @@ const VIEWS = {
     });
     if (!alive()) return;
     tracks = all;
-    if (!all.length) list.empty(isAlbum ? 'Cet album est vide.' : 'Cette playlist est vide.');
+    if (!all.length) list.empty(isAlbum ? t('albumEmpty') : t('playlistEmpty'));
 
     const a = m?.attributes || {};
     const name = a.name || seed.name || '';
-    const total = all.reduce((s, t) => s + (t.attributes?.durationInMillis || 0), 0);
-    const count = all.length ? `${plural(all.length, 'titre')} · ${fmtTotal(total)}` : '';
+    const total = all.reduce((s, x) => s + (x.attributes?.durationInMillis || 0), 0);
+    const count = all.length ? `${t('nSongs', all.length)} · ${fmtTotal(total)}` : '';
 
     if (isAlbum) {
       // Type, titre sans « - Single » / « - EP », artiste cliquable, année, genre, date, label.
-      const kind = a.isSingle || / - Single$/.test(name) ? 'Single' : / - EP$/.test(name) ? 'EP' : a.isCompilation ? 'Compilation' : 'Album';
-      kicker.textContent = kind;
-      title.textContent = name.replace(/ - (Single|EP)$/, '');
+      kicker.textContent = releaseKind({ ...a, name });
+      title.textContent = cleanName(name);
       const artistIds = (m?.relationships?.artists?.data || []).filter((x) => x.id);
       const openAlbumArtists = async (e) => {
         const { clientX: x, clientY: y } = e;
@@ -585,25 +675,23 @@ const VIEWS = {
           } else if (all[0]) {
             openArtists(await songRelation(all[0], 'artists'), x, y);
           }
-        } catch { toast('Artiste introuvable'); }
+        } catch { toast(t('artistNotFound')); }
       };
       byline.replaceChildren(
-        a.artistName ? link(a.artistName, openAlbumArtists, `Voir ${a.artistName}`) : '',
+        a.artistName ? link(a.artistName, openAlbumArtists, t('goTo', a.artistName)) : '',
         a.releaseDate ? h('span', { textContent: a.releaseDate.slice(0, 4) }) : null,
         a.genreNames?.[0] ? h('span', { textContent: a.genreNames[0] }) : null);
       meta.textContent = count;
       footnote.replaceChildren(
-        a.releaseDate ? h('div', { textContent: `Sortie le ${fmtDate(a.releaseDate)}` }) : null,
+        a.releaseDate ? h('div', { textContent: t('releasedOn', fmtDate(a.releaseDate)) }) : null,
         a.recordLabel ? h('div', { textContent: a.recordLabel }) : null,
         a.copyright ? h('div', { textContent: a.copyright }) : null);
     } else {
       title.textContent = name;
-      const isMine = view.type === 'library-playlists';
-      kicker.textContent = isMine ? 'Ta playlist' : 'Playlist';
-      const updated = a.lastModifiedDate ? `Mise à jour le ${fmtDate(a.lastModifiedDate)}` : '';
+      kicker.textContent = view.type === 'library-playlists' ? t('yourPlaylist') : t('kPlaylist');
       byline.replaceChildren(
         a.curatorName ? h('span', { class: 'nx-byline-strong', textContent: a.curatorName }) : null,
-        updated ? h('span', { textContent: updated }) : null);
+        a.lastModifiedDate ? h('span', { textContent: t('updatedOn', fmtDate(a.lastModifiedDate)) }) : null);
       meta.textContent = count;
     }
     desc.textContent = stripTags(a.description?.short || a.description?.standard || a.editorialNotes?.short || '');
@@ -616,8 +704,8 @@ const VIEWS = {
       // Pas de pochette (playlist perso) : mosaïque des 4 premières pochettes différentes.
       const seen = new Set();
       const arts = [];
-      for (const t of all) {
-        const aw = t.attributes?.artwork;
+      for (const x of all) {
+        const aw = x.attributes?.artwork;
         if (aw?.url && !seen.has(aw.url)) { seen.add(aw.url); arts.push(aw); }
         if (arts.length === 4) break;
       }
@@ -631,18 +719,18 @@ const VIEWS = {
     const seed = view.seed || {};
     const photo = h('div', { class: 'nx-hero-art nx-hero-art--round' }, artBox(seed.artwork, seed.name, 320, '', true));
     const title = h('h1', { textContent: seed.name || '' });
-    const kicker = h('div', { class: 'nx-kicker', textContent: 'Artiste' });
+    const kicker = h('div', { class: 'nx-kicker', textContent: t('artist') });
     let top = [];
-    const playTop = (i, shuffle) => playWith([() => (top.length ? { songs: top.map((t) => t.id), startWith: i } : null)], shuffle);
+    const playTop = (i, shuffle) => playWith([() => (top.length ? { songs: top.map((x) => x.id), startWith: i } : null)], shuffle);
     const hero = h('section', { class: 'nx-hero' },
       h('div', { class: 'nx-hero-bg' }),
       photo,
       h('div', { class: 'nx-hero-text' }, kicker, title,
         h('div', { class: 'nx-actions' },
-          h('button', { class: 'nx-btn nx-btn--primary', onclick: () => playTop(0, false) }, icon('play'), 'Titres populaires'),
-          h('button', { class: 'nx-btn', onclick: () => playTop(undefined, true) }, icon('shuffle'), 'Aléatoire'))));
+          h('button', { class: 'nx-btn nx-btn--primary', onclick: () => playTop(0, false) }, icon('play'), t('topSongs')),
+          h('button', { class: 'nx-btn', onclick: () => playTop(undefined, true) }, icon('shuffle'), t('shuffle')))));
     const list = trackList({ showArt: true, showAlbum: true, onPlay: (i) => playTop(i, false) });
-    const topRow = h('div', { class: 'nx-search-top nx-artist-top' }, section('Titres populaires', list.el));
+    const topRow = h('div', { class: 'nx-search-top nx-artist-top' }, section(t('topSongs'), list.el));
     const sections = h('div', null, h('div', { class: 'nx-grid' }, skeletonCards(6)));
     main.append(hero, topRow, sections);
 
@@ -652,33 +740,33 @@ const VIEWS = {
     const a = d.attributes || {};
     const name = a.name || seed.name || '';
     title.textContent = name;
-    kicker.textContent = ['Artiste', a.genreNames?.[0]].filter(Boolean).join(' · ');
+    kicker.textContent = [t('artist'), a.genreNames?.[0]].filter(Boolean).join(' · ');
     if (a.artwork) {
       if (!seed.artwork) photo.replaceChildren(artBox(a.artwork, name, 320, '', true));
       hero.querySelector('.nx-hero-bg').style.backgroundImage = `url("${artUrl(a.artwork, 120)}")`;
     }
     const views = d.views || {};
-    const more = (key, label) => () => go({ name: 'artistMore', id: view.id, artist: name, key, label });
+    const more = (key, labelKey) => () => go({ name: 'artistMore', id: view.id, artist: name, key, labelKey });
 
     // Dernière sortie (à gauche) + titres populaires (5, à droite).
     const latest = views['latest-release']?.data?.[0];
-    if (latest) topRow.prepend(h('section', { class: 'nx-section' }, h('h2', { textContent: 'Dernière sortie' }), topCard(latest, 'release')));
+    if (latest) topRow.prepend(h('section', { class: 'nx-section' }, h('h2', { textContent: t('latestRelease') }), topCard(latest, 'release')));
     else topRow.classList.add('nx-artist-top--single');
     top = views['top-songs']?.data || [];
     list.append(top.slice(0, latest ? 5 : 10));
-    if (!top.length) list.empty('Aucun titre.');
-    if (top.length > 5 || views['top-songs']?.next) topRow.lastElementChild.querySelector('h2').append(moreBtn(more('top-songs', 'Titres populaires')));
+    if (!top.length) list.empty(t('noSongs'));
+    if (top.length > 5 || views['top-songs']?.next) topRow.lastElementChild.querySelector('h2').append(moreBtn(more('top-songs', 'topSongs')));
 
     // Albums, singles et EP, live, compilations, apparitions, playlists, artistes similaires.
     const blocks = [];
-    for (const [key, label, ctx] of ARTIST_SECTIONS) {
+    for (const [key, labelKey, ctx] of ARTIST_SECTIONS) {
       const items = views[key]?.data || [];
       if (!items.length) continue;
-      const s = section(label, h('div', { class: 'nx-shelf' }, items.map((x, i) => card(toItem(x, ctx), i < 6))));
-      if (items.length > 6 || views[key]?.next) s.querySelector('h2').append(moreBtn(more(key, label)));
+      const s = section(t(labelKey), h('div', { class: 'nx-shelf' }, items.map((x, i) => card(toItem(x, ctx), i < 6))));
+      if (items.length > 6 || views[key]?.next) s.querySelector('h2').append(moreBtn(more(key, labelKey)));
       blocks.push(s);
     }
-    sections.replaceChildren(...(blocks.length ? blocks : [h('div', { class: 'nx-empty nx-empty--small', textContent: 'Aucune sortie trouvée.' })]));
+    sections.replaceChildren(...(blocks.length ? blocks : [h('div', { class: 'nx-empty nx-empty--small', textContent: t('noReleases') })]));
   },
 
   // « Tout voir » d'une section d'artiste : grille (ou liste de titres) chargée page par page.
@@ -686,10 +774,10 @@ const VIEWS = {
     const isSongs = view.key === 'top-songs';
     const ctx = (ARTIST_SECTIONS.find(([k]) => k === view.key) || [])[2];
     main.append(h('header', { class: 'nx-head' }, h('div', null,
-      h('div', { class: 'nx-kicker' }, link(view.artist, () => back(), `Revenir à ${view.artist}`)),
-      h('h1', { textContent: view.label }))));
+      h('div', { class: 'nx-kicker' }, link(view.artist, () => back(), t('backTo', view.artist))),
+      h('h1', { textContent: t(view.labelKey) }))));
     let items = [];
-    const list = isSongs ? trackList({ onPlay: (i) => playWith([{ songs: items.map((t) => t.id), startWith: i }]) }) : null;
+    const list = isSongs ? trackList({ onPlay: (i) => playWith([{ songs: items.map((x) => x.id), startWith: i }]) }) : null;
     const grid = isSongs ? null : h('div', { class: 'nx-grid' }, skeletonCards(12));
     main.append(isSongs ? list.el : grid);
     let shown = 0;
@@ -706,8 +794,8 @@ const VIEWS = {
     });
     if (!alive()) return;
     if (!items.length) {
-      if (isSongs) list.empty('Aucun titre.');
-      else grid.replaceChildren(h('div', { class: 'nx-empty nx-empty--small', textContent: 'Rien ici.' }));
+      if (isSongs) list.empty(t('noSongs'));
+      else grid.replaceChildren(h('div', { class: 'nx-empty nx-empty--small', textContent: t('nothingHere') }));
     }
   },
 
@@ -715,14 +803,14 @@ const VIEWS = {
   async search(view, alive) {
     const term = view.term;
     const filter = view.filter || 'all';
-    const FILTERS = [['all', 'Tout'], ['songs', 'Titres'], ['artists', 'Artistes'], ['albums', 'Albums'], ['playlists', 'Playlists'], ['library', 'Ma bibliothèque']];
+    const FILTERS = [['all', 'fAll'], ['songs', 'fSongs'], ['artists', 'fArtists'], ['albums', 'fAlbums'], ['playlists', 'fPlaylists'], ['library', 'fLibrary']];
     const body = h('div', { class: 'nx-search-body' }, h('div', { class: 'nx-tracks' }, skeletonRows(6)));
     main.append(
       h('header', { class: 'nx-head nx-head--search' }, h('div', null,
-        h('div', { class: 'nx-kicker', textContent: 'Recherche' }),
-        h('h1', { textContent: `« ${term} »` }))),
-      h('div', { class: 'nx-chips' }, FILTERS.map(([id, label]) => h('button', {
-        class: `nx-chip${id === filter ? ' on' : ''}`, textContent: label,
+        h('div', { class: 'nx-kicker', textContent: t('searchKicker') }),
+        h('h1', { textContent: t('quote', term) }))),
+      h('div', { class: 'nx-chips' }, FILTERS.map(([id, labelKey]) => h('button', {
+        class: `nx-chip${id === filter ? ' on' : ''}`, textContent: t(labelKey),
         onclick: () => { if (id !== filter) go({ name: 'search', term, filter: id }, { replace: true }); },
       }))),
       body);
@@ -755,45 +843,43 @@ const VIEWS = {
       const top = res.topResults?.data?.[0] || res.artists?.data?.[0] || res.albums?.data?.[0] || songs[0];
       if (top || songs.length) {
         out.push(h('div', { class: 'nx-search-top' },
-          top ? h('section', { class: 'nx-section' }, h('h2', { textContent: 'Meilleur résultat' }), topCard(top)) : null,
-          songs.length ? h('section', { class: 'nx-section' }, h('h2', { textContent: 'Titres' }), songList(songs.slice(0, 5))) : null));
+          top ? h('section', { class: 'nx-section' }, h('h2', { textContent: t('topResult') }), topCard(top)) : null,
+          songs.length ? h('section', { class: 'nx-section' }, h('h2', { textContent: t('fSongs') }), songList(songs.slice(0, 5))) : null));
       }
-      if (mine.length) out.push(section('Tes playlists', shelf(mine)));
-      for (const [key, label] of [['artists', 'Artistes'], ['albums', 'Albums'], ['playlists', 'Playlists']]) {
+      if (mine.length) out.push(section(t('yourPlaylists'), shelf(mine)));
+      for (const [key, labelKey] of [['artists', 'fArtists'], ['albums', 'fAlbums'], ['playlists', 'fPlaylists']]) {
         const list = res[key]?.data || [];
-        if (list.length) out.push(section(label, shelf(list)));
+        if (list.length) out.push(section(t(labelKey), shelf(list)));
       }
       const libSongs = lres['library-songs']?.data || [];
-      if (libSongs.length) out.push(section('Dans ta bibliothèque', songList(libSongs)));
+      if (libSongs.length) out.push(section(t('inLibrary'), songList(libSongs)));
     } else if (filter === 'library') {
-      if (mine.length) out.push(section('Playlists', grid(mine)));
+      if (mine.length) out.push(section(t('fPlaylists'), grid(mine)));
       const albums = lres['library-albums']?.data || [];
-      if (albums.length) out.push(section('Albums', grid(albums)));
+      if (albums.length) out.push(section(t('fAlbums'), grid(albums)));
       const libSongs = lres['library-songs']?.data || [];
-      if (libSongs.length) out.push(section('Titres', songList(libSongs)));
+      if (libSongs.length) out.push(section(t('fSongs'), songList(libSongs)));
     } else if (filter === 'songs') {
       if (songs.length) out.push(songList(songs));
     } else {
       const list = res[filter]?.data || [];
       if (list.length) out.push(grid(list));
     }
-    body.replaceChildren(...(out.length ? out : [h('div', { class: 'nx-empty nx-empty--small', textContent: 'Aucun résultat.' })]));
+    body.replaceChildren(...(out.length ? out : [h('div', { class: 'nx-empty nx-empty--small', textContent: t('noResults') })]));
   },
 };
-
-const KIND = { artists: 'Artiste', albums: 'Album', playlists: 'Playlist', songs: 'Titre', stations: 'Station', 'library-songs': 'Titre', 'library-albums': 'Album', 'library-playlists': 'Ta playlist' };
 
 // ctx 'release' : dernière sortie d'un artiste → date de sortie complète à la place de l'artiste.
 const topCard = (r, ctx) => {
   const it = toItem(r, ctx);
   const a = r.attributes || {};
-  const pill = r.type.includes('album') ? releaseKind(a) : KIND[r.type] || '';
-  const sub = ctx === 'release' && a.releaseDate ? `Sortie le ${fmtDate(a.releaseDate)}` : it.sub;
+  const pill = r.type.includes('album') ? releaseKind(a) : kindLabel(r.type);
+  const sub = ctx === 'release' && a.releaseDate ? t('releasedOn', fmtDate(a.releaseDate)) : it.sub;
   return h('div', { class: `nx-top-card${it.round ? ' nx-top-card--round' : ''}`, tabIndex: 0, onclick: () => open(it) },
     artBox(it.artwork, it.name, 128, 'nx-top-art', true),
     h('div', { class: 'nx-top-name', textContent: it.name, title: it.name }),
     h('div', { class: 'nx-top-sub' }, h('b', { class: 'nx-pill', textContent: pill }), sub ? h('span', { textContent: sub }) : null),
-    h('button', { class: 'nx-card-play', title: 'Lecture', onclick: (e) => { e.stopPropagation(); playItem(it); } }, icon('play')));
+    h('button', { class: 'nx-card-play', title: t('play'), onclick: (e) => { e.stopPropagation(); playItem(it); } }, icon('play')));
 };
 
 // ------------------------------------------------------------------ recherche rapide (panneau sous la barre)
@@ -838,7 +924,7 @@ const popEntry = (r) => {
     closePop();
     searchInput.blur();
     open(it);
-    if (isSong) toast(`Lecture : ${it.name}`);
+    if (isSong) toast(t('nowPlaying', it.name));
   };
   const el = h('div', {
     class: 'nx-pop-item',
@@ -849,22 +935,22 @@ const popEntry = (r) => {
   h('div', { class: `nx-pop-art${it.round ? ' round' : ''}` }, artBox(it.artwork, it.name, 48, '', true)),
   h('div', { class: 'nx-pop-text' },
     h('div', { class: 'nx-pop-name', textContent: it.name }),
-    h('div', { class: 'nx-pop-sub', textContent: [KIND[r.type], it.sub].filter(Boolean).join(' · ') })),
-  isSong ? h('span', { class: 'nx-pop-hint', title: 'Lecture' }, icon('play')) : null);
+    h('div', { class: 'nx-pop-sub', textContent: [r.type.includes('album') ? releaseKind(r.attributes || {}) : kindLabel(r.type), it.sub].filter(Boolean).join(' · ') })),
+  isSong ? h('span', { class: 'nx-pop-hint', title: t('play') }, icon('play')) : null);
   el.activate = activate;
   return el;
 };
 
 const renderPop = (term, res, mine) => {
   const top = res.topResults?.data?.slice(0, 2) || [];
-  const fresh = (list) => list.filter((x) => !top.some((t) => t.id === x.id));
+  const fresh = (list) => list.filter((x) => !top.some((y) => y.id === x.id));
   const groups = [
-    ['Tes playlists', mine.slice(0, 3)],
-    ['Meilleurs résultats', top],
-    ['Titres', fresh(res.songs?.data || []).slice(0, 4)],
-    ['Artistes', fresh(res.artists?.data || []).slice(0, 3)],
-    ['Albums', fresh(res.albums?.data || []).slice(0, 3)],
-    ['Playlists', fresh(res.playlists?.data || []).slice(0, 2)],
+    [t('yourPlaylists'), mine.slice(0, 3)],
+    [t('topResults'), top],
+    [t('fSongs'), fresh(res.songs?.data || []).slice(0, 4)],
+    [t('fArtists'), fresh(res.artists?.data || []).slice(0, 3)],
+    [t('fAlbums'), fresh(res.albums?.data || []).slice(0, 3)],
+    [t('fPlaylists'), fresh(res.playlists?.data || []).slice(0, 2)],
   ].filter(([, list]) => list.length);
   popItems = [];
   const kids = [];
@@ -876,9 +962,9 @@ const renderPop = (term, res, mine) => {
       kids.push(el);
     }
   }
-  if (!groups.length) kids.push(h('div', { class: 'nx-pop-empty', textContent: 'Aucun résultat' }));
+  if (!groups.length) kids.push(h('div', { class: 'nx-pop-empty', textContent: t('noResultsShort') }));
   kids.push(h('button', { class: 'nx-pop-all', onmousedown: (e) => e.preventDefault(), onclick: showAllResults },
-    icon('search'), `Afficher tous les résultats pour « ${term} »`));
+    icon('search'), t('showAll', term)));
   pop.replaceChildren(...kids);
   popIndex = -1;
 };
@@ -889,7 +975,7 @@ const runPop = async () => {
   const my = ++popToken;
   const mine = mk.isAuthorized ? (libraryPlaylistsCache || []).filter((p) => norm(p.attributes?.name).includes(norm(term))) : [];
   if (!popIsOpen()) {
-    pop.replaceChildren(h('div', { class: 'nx-pop-empty', textContent: 'Recherche…' }));
+    pop.replaceChildren(h('div', { class: 'nx-pop-empty', textContent: t('searching') }));
     openPop();
   }
   try {
@@ -933,10 +1019,19 @@ document.addEventListener('mousedown', (e) => {
   if (popIsOpen() && !pop.contains(e.target) && !searchBox.contains(e.target)) closePop();
 }, true);
 
+// ------------------------------------------------------------------ changement de langue (à la volée)
+launcher.on('launcher:lang', (lang) => {
+  if ((lang !== 'fr' && lang !== 'en') || lang === LANG) return;
+  LANG = lang;
+  applyChromeText();
+  closePop();
+  if (current) render(current);
+});
+
 // ------------------------------------------------------------------ clavier et souris
 const typing = (e) => {
-  const t = e.target;
-  return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  const el = e.target;
+  return el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 };
 window.addEventListener('keydown', (e) => {
   if (e.key === 'F7') {

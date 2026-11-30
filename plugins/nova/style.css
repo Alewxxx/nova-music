@@ -217,6 +217,13 @@ html.nx-on #nx-app {
   user-select: none;
 }
 
+/* « nova » n'a que des lettres basses : sans correction, il paraît 3 px plus bas que les onglets
+   et la flèche (mesuré : centre des lettres à 37 px contre 34 px pour le reste de la barre). */
+#nx-top .nx-brand {
+  position: relative;
+  top: -3px;
+}
+
 .nx-brand i {
   width: 11px;
   height: 11px;
@@ -278,12 +285,14 @@ html.nx-on #nx-app {
   background: var(--panel-2);
 }
 
-.nx-back {
-  display: none;
+/* La flèche retour garde toujours sa place : grisée quand il n'y a pas de page précédente. */
+.nx-back:disabled {
+  opacity: 0.25;
+  cursor: default;
 }
 
-.nx-back.on {
-  display: grid;
+.nx-back:disabled:hover {
+  background: transparent;
 }
 
 .nx-pill-btn {

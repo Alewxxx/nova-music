@@ -2,6 +2,14 @@
 // Elle n'utilise que l'API MusicKit d'Apple (lecture, pochette, progression, volume).
 // Ouvrir / fermer : F9, le bouton rond en bas à droite, ou Échap pour fermer.
 
+// Textes (français / anglais) selon la langue choisie dans le launcher.
+const TXT = {
+  fr: { seek: 'Cliquer pour avancer', prev: 'Précédent', play: 'Lecture / Pause', next: 'Suivant', volume: 'Volume', close: 'Fermer (Échap)', fab: 'Vue Focus (F9)', idle: 'Rien en lecture' },
+  en: { seek: 'Click to seek', prev: 'Previous', play: 'Play / Pause', next: 'Next', volume: 'Volume', close: 'Close (Esc)', fab: 'Focus view (F9)', idle: 'Nothing playing' },
+};
+let lang = typeof launcher.lang === 'function' ? launcher.lang() : 'fr';
+const tx = (k) => (TXT[lang] || TXT.fr)[k];
+
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children);
@@ -19,14 +27,14 @@ launcher.whenMusicKit().then((mk) => {
   const title = el('div', { className: 'lf-title' });
   const artist = el('div', { className: 'lf-artist' });
   const bar = el('div', { className: 'lf-bar' });
-  const progress = el('div', { className: 'lf-progress', title: 'Cliquer pour avancer' }, bar);
+  const progress = el('div', { className: 'lf-progress', title: tx('seek') }, bar);
   const cur = el('span', { textContent: '0:00' });
   const dur = el('span', { textContent: '0:00' });
-  const prev = el('button', { title: 'Précédent', textContent: '⏮' });
-  const play = el('button', { className: 'lf-play', title: 'Lecture / Pause', textContent: '▶' });
-  const next = el('button', { title: 'Suivant', textContent: '⏭' });
-  const vol = el('input', { className: 'lf-vol', type: 'range', min: 0, max: 1, step: 0.01, title: 'Volume' });
-  const close = el('button', { className: 'lf-close', title: 'Fermer (Échap)', textContent: '✕' });
+  const prev = el('button', { title: tx('prev'), textContent: '⏮' });
+  const play = el('button', { className: 'lf-play', title: tx('play'), textContent: '▶' });
+  const next = el('button', { title: tx('next'), textContent: '⏭' });
+  const vol = el('input', { className: 'lf-vol', type: 'range', min: 0, max: 1, step: 0.01, title: tx('volume') });
+  const close = el('button', { className: 'lf-close', title: tx('close'), textContent: '✕' });
 
   const root = el('div', { id: 'lf-focus' },
     bg,
@@ -38,11 +46,11 @@ launcher.whenMusicKit().then((mk) => {
       vol,
     ),
   );
-  const fab = el('button', { id: 'lf-fab', title: 'Vue Focus (F9)', textContent: '◎' });
+  const fab = el('button', { id: 'lf-fab', title: tx('fab'), textContent: '◎' });
 
   const render = () => {
     const info = launcher.nowPlaying();
-    title.textContent = info?.title || 'Rien en lecture';
+    title.textContent = info?.title || tx('idle');
     artist.textContent = [info?.artist, info?.album].filter(Boolean).join(' — ');
     if (info?.artwork) {
       if (art.src !== info.artwork) art.src = info.artwork;
@@ -90,6 +98,14 @@ launcher.whenMusicKit().then((mk) => {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'F9') { e.preventDefault(); setOpen(!isOpen()); }
     else if (e.key === 'Escape' && isOpen()) setOpen(false);
+  });
+
+  launcher.on('launcher:lang', (l) => {
+    if (l !== 'fr' && l !== 'en') return;
+    lang = l;
+    progress.title = tx('seek'); prev.title = tx('prev'); play.title = tx('play'); next.title = tx('next');
+    vol.title = tx('volume'); close.title = tx('close'); fab.title = tx('fab');
+    render();
   });
 
   mk.addEventListener('nowPlayingItemDidChange', render);

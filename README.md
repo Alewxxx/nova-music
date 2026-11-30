@@ -2,7 +2,7 @@
 
 <h1 align="center">Nova</h1>
 
-<p align="center">Un client Apple Music pour Windows, gratuit, fluide et modulable.</p>
+<p align="center">Un client Apple Music pour Windows, gratuit, fluide et modulable.<br><a href="README.en.md">English version</a></p>
 
 Nova affiche le vrai lecteur Apple Music (music.apple.com) dans une appli Windows basée sur **WebView2**, le moteur d'Edge intégré à Windows, et remplace son interface par la sienne. La lecture protégée marche sans signature ni compte développeur : il te faut juste ton abonnement Apple Music.
 
@@ -11,6 +11,7 @@ Nova affiche le vrai lecteur Apple Music (music.apple.com) dans une appli Window
 ## Fonctionnalités
 
 - 🖼️ **Une interface entièrement nouvelle** : tes playlists (tri récent ou A-Z), écoutés récemment, recherche instantanée dans un panneau (sans quitter la page en cours), pages playlist, album et artiste détaillées avec artistes cliquables, lueur tirée de la pochette, transitions animées. La barre de lecture d'Apple est conservée. F7 bascule vers l'interface d'Apple.
+- 🌍 **Français et anglais** : menu ⋯ → Affichage → Langue / Language (suit Windows par défaut).
 - 🪟 **Une fenêtre moderne** : sans barre de titre Windows. La barre du haut de Nova sert à déplacer la fenêtre (double-clic pour agrandir), avec les boutons de fenêtre et un menu sombre ⋯.
 - 🎧 **Discord Rich Presence**, activée par défaut : « Écoute… » avec le titre, l'artiste, la pochette, une barre de progression et un bouton « Écouter sur Apple Music ».
 - 🧩 **Plugins** (JS + CSS injectés dans la page, avec accès complet à l'API MusicKit) et **thèmes** CSS, avec un `custom.css` rechargé en direct.

@@ -99,9 +99,10 @@ internal sealed class TitleBar : Panel
     private readonly PictureBox icon = new() { SizeMode = PictureBoxSizeMode.Zoom };
     private readonly Label title = new() { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
     private readonly CaptionButton menuBtn = new("", "Menu");
-    private readonly CaptionButton minBtn = new("", "Réduire");
-    private readonly CaptionButton maxBtn = new("", "Agrandir");
-    private readonly CaptionButton closeBtn = new("", "Fermer", isClose: true);
+    private readonly CaptionButton minBtn = new("", L.T("Réduire", "Minimize"));
+    private readonly CaptionButton maxBtn = new("", L.T("Agrandir", "Maximize"));
+    private readonly CaptionButton closeBtn = new("", L.T("Fermer", "Close"), isClose: true);
+    private bool maximized;
 
     public event Action? MenuRequested;
 
@@ -132,10 +133,19 @@ internal sealed class TitleBar : Panel
 
     public void SetTitle(string text) => title.Text = text;
 
-    public void SetMaximized(bool maximized)
+    public void SetMaximized(bool value)
     {
+        maximized = value;
         maxBtn.Glyph = maximized ? "" : "";
-        maxBtn.TooltipText = maximized ? "Restaurer" : "Agrandir";
+        maxBtn.TooltipText = maximized ? L.T("Restaurer", "Restore") : L.T("Agrandir", "Maximize");
+    }
+
+    /// <summary>Remet les infobulles dans la langue courante.</summary>
+    public void ApplyLanguage()
+    {
+        minBtn.TooltipText = L.T("Réduire", "Minimize");
+        closeBtn.TooltipText = L.T("Fermer", "Close");
+        SetMaximized(maximized);
     }
 
     private void ToggleMaximize() =>

@@ -104,7 +104,8 @@ internal sealed class MainForm : Form
         catch (WebView2RuntimeNotFoundException)
         {
             MessageBox.Show(this,
-                "Le moteur WebView2 de Microsoft est introuvable.\nInstalle-le (gratuit) depuis :\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703",
+                L.T("Le moteur WebView2 de Microsoft est introuvable.\nInstalle-le (gratuit) depuis :\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703",
+                    "Microsoft's WebView2 runtime was not found.\nInstall it (free) from:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703"),
                 "Nova", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Quit();
             return;
@@ -112,7 +113,7 @@ internal sealed class MainForm : Form
         catch (Exception ex)
         {
             Log.Error("init", ex);
-            MessageBox.Show(this, ex.Message, "Erreur au démarrage", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, ex.Message, L.T("Erreur au démarrage", "Startup error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             Quit();
             return;
         }
@@ -241,6 +242,7 @@ internal sealed class MainForm : Form
         switch (name)
         {
             case "launcher:hello":
+                SendToPage("launcher:lang", L.Code);
                 PushStyles();
                 SendWindowState();
                 break;
@@ -441,13 +443,15 @@ internal sealed class MainForm : Form
     private void AskDiscordClientId()
     {
         var id = InputDialog.Show(this, "Discord Rich Presence",
-            "Facultatif : l'« Application ID » de ta propre application Discord.\nLaisse vide pour utiliser celle de Nova.",
+            L.T("Facultatif : l'« Application ID » de ta propre application Discord.\nLaisse vide pour utiliser celle de Nova.",
+                "Optional: the Application ID of your own Discord application.\nLeave empty to use Nova's."),
             Settings.Get("discord.clientId", ""));
         if (id == null) return;
         id = id.Trim();
         if (id.Length > 0 && !IsDiscordId(id))
         {
-            MessageBox.Show(this, "Cet identifiant n'a pas l'air valide : c'est un nombre d'environ 18 chiffres.",
+            MessageBox.Show(this, L.T("Cet identifiant n'a pas l'air valide : c'est un nombre d'environ 18 chiffres.",
+                    "This ID doesn't look valid: it should be a number of about 18 digits."),
                 "Discord Rich Presence", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
@@ -594,17 +598,35 @@ internal sealed class MainForm : Form
     {
         tray.Icon = AppIcon.Get(32);
         tray.Text = "Nova";
-        var m = new ContextMenuStrip();
-        m.Items.Add("Lecture / Pause", null, (_, _) => PlayPause());
-        m.Items.Add("Suivant", null, (_, _) => Next());
-        m.Items.Add("Précédent", null, (_, _) => Previous());
-        m.Items.Add(new ToolStripSeparator());
-        m.Items.Add("Afficher", null, (_, _) => ShowFromOutside());
-        m.Items.Add("Quitter", null, (_, _) => Quit());
-        tray.ContextMenuStrip = m;
+        BuildTrayMenu();
         tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ToggleWindow(); };
         tray.BalloonTipClicked += (_, _) => ShowFromOutside();
         tray.Visible = true;
+    }
+
+    private void BuildTrayMenu()
+    {
+        var old = tray.ContextMenuStrip;
+        var m = new ContextMenuStrip();
+        m.Items.Add(L.T("Lecture / Pause", "Play / Pause"), null, (_, _) => PlayPause());
+        m.Items.Add(L.T("Suivant", "Next"), null, (_, _) => Next());
+        m.Items.Add(L.T("Précédent", "Previous"), null, (_, _) => Previous());
+        m.Items.Add(new ToolStripSeparator());
+        m.Items.Add(L.T("Afficher", "Show"), null, (_, _) => ShowFromOutside());
+        m.Items.Add(L.T("Quitter", "Quit"), null, (_, _) => Quit());
+        tray.ContextMenuStrip = m;
+        old?.Dispose();
+    }
+
+    /// <summary>Change la langue de l'appli et de la page, sans redémarrer.</summary>
+    private void SetLanguage(string value)
+    {
+        Settings.Set("language", value);
+        BuildMenu();
+        BuildTrayMenu();
+        titleBar.ApplyLanguage();
+        SendToPage("launcher:lang", L.Code);
+        discord?.SetActivity(DiscordRpc.BuildListening(lastNowPlaying)); // libellé du bouton Discord
     }
 
     // ------------------------------------------------------------------ menu
@@ -660,53 +682,57 @@ internal sealed class MainForm : Form
     /// <summary>Remplit menuTarget (barre de menus F10 ou menu contextuel ⋯).</summary>
     private void BuildMenuItems()
     {
+        var ctrlShift = L.T("Ctrl+Maj+R", "Ctrl+Shift+R");
+
         var launcher = TopMenu("Nova");
         var v = typeof(MainForm).Assembly.GetName().Version;
-        Item(launcher, $"Nova v{v?.ToString(3)} — nouveautés et mises à jour",
+        Item(launcher, L.T($"Nova v{v?.ToString(3)} — nouveautés et mises à jour", $"Nova v{v?.ToString(3)} — what's new and updates"),
             () => OpenExternal("https://github.com/Alewxxx/nova-music/releases"));
         Sep(launcher);
-        Item(launcher, "Page de démarrage", () => Core?.Navigate(StartUrl));
-        Item(launcher, "Personnaliser l'interface…", () => SendToPage("interface:open", null), "F8");
-        Item(launcher, "Recharger la page", () => Core?.Reload(), "Ctrl+R");
-        Item(launcher, "Recharger plugins et thèmes", ReloadPlugins, "Ctrl+Maj+R");
+        Item(launcher, L.T("Page de démarrage", "Start page"), () => Core?.Navigate(StartUrl));
+        Item(launcher, L.T("Recharger la page", "Reload page"), () => Core?.Reload(), "Ctrl+R");
+        Item(launcher, L.T("Recharger plugins et thèmes", "Reload plugins and themes"), ReloadPlugins, ctrlShift);
         Sep(launcher);
-        Check(launcher, "Réduire dans la zone de notification à la fermeture", Settings.Get("closeToTray", true),
-            v => Settings.Set("closeToTray", v));
-        Check(launcher, "Toujours au premier plan", TopMost, v => { Settings.Set("window.alwaysOnTop", v); TopMost = v; });
-        Check(launcher, "Lancer au démarrage de Windows", GetOpenAtLogin(), SetOpenAtLogin);
+        Check(launcher, L.T("Réduire dans la zone de notification à la fermeture", "Minimize to the notification area on close"),
+            Settings.Get("closeToTray", true), v => Settings.Set("closeToTray", v));
+        Check(launcher, L.T("Toujours au premier plan", "Always on top"), TopMost, v => { Settings.Set("window.alwaysOnTop", v); TopMost = v; });
+        Check(launcher, L.T("Lancer au démarrage de Windows", "Start with Windows"), GetOpenAtLogin(), SetOpenAtLogin);
         Sep(launcher);
-        Item(launcher, "Ouvrir le dossier de données", () => OpenPath(Paths.UserData));
-        Item(launcher, "Ouvrir le journal (launcher.log)", () => OpenPath(Paths.LogFile));
-        Item(launcher, "Outils de développement", () => Core?.OpenDevToolsWindow(), "F12");
+        Item(launcher, L.T("Ouvrir le dossier de données", "Open data folder"), () => OpenPath(Paths.UserData));
+        Item(launcher, L.T("Ouvrir le journal (launcher.log)", "Open log (launcher.log)"), () => OpenPath(Paths.LogFile));
+        Item(launcher, L.T("Outils de développement", "Developer tools"), () => Core?.OpenDevToolsWindow(), "F12");
         Sep(launcher);
-        Item(launcher, "Quitter", Quit);
+        Item(launcher, L.T("Quitter", "Quit"), Quit);
 
-        var view = TopMenu("Affichage");
-        var appearance = Sub(view, "Apparence");
+        var view = TopMenu(L.T("Affichage", "View"));
+        var language = Sub(view, "Langue / Language");
+        foreach (var (value, label) in new[] { ("auto", L.T("Comme Windows", "Same as Windows")), ("fr", "Français"), ("en", "English") })
+            Radio(language, label, L.Setting == value, () => SetLanguage(value));
+        var appearance = Sub(view, L.T("Apparence", "Appearance"));
         var currentAppearance = Settings.Get("appearance", "system");
-        foreach (var (value, label) in new[] { ("system", "Comme Windows"), ("dark", "Sombre"), ("light", "Clair") })
+        foreach (var (value, label) in new[] { ("system", L.T("Comme Windows", "Same as Windows")), ("dark", L.T("Sombre", "Dark")), ("light", L.T("Clair", "Light")) })
             Radio(appearance, label, currentAppearance == value, () => SetAppearance(value));
         Sep(view);
-        Item(view, "Zoom avant", () => web.ZoomFactor = Math.Min(3, web.ZoomFactor + 0.1), "Ctrl+molette");
-        Item(view, "Zoom arrière", () => web.ZoomFactor = Math.Max(0.3, web.ZoomFactor - 0.1));
-        Item(view, "Taille réelle", () => web.ZoomFactor = 1.0, "Ctrl+0");
+        Item(view, L.T("Zoom avant", "Zoom in"), () => web.ZoomFactor = Math.Min(3, web.ZoomFactor + 0.1), L.T("Ctrl+molette", "Ctrl+wheel"));
+        Item(view, L.T("Zoom arrière", "Zoom out"), () => web.ZoomFactor = Math.Max(0.3, web.ZoomFactor - 0.1));
+        Item(view, L.T("Taille réelle", "Actual size"), () => web.ZoomFactor = 1.0, "Ctrl+0");
         Sep(view);
-        Item(view, "Plein écran", () => SetFullscreen(!fullscreen), "F11");
-        Item(view, "Afficher / masquer la barre de menus", ToggleMenuBar, "F10");
+        Item(view, L.T("Plein écran", "Full screen"), () => SetFullscreen(!fullscreen), "F11");
+        Item(view, L.T("Afficher / masquer la barre de menus", "Show / hide menu bar"), ToggleMenuBar, "F10");
 
-        var themes = TopMenu("Thèmes");
+        var themes = TopMenu(L.T("Thèmes", "Themes"));
         var activeTheme = Settings.Get<string?>("theme", null);
-        Radio(themes, "Aucun (Apple Music d'origine)", string.IsNullOrEmpty(activeTheme), () => SetTheme(null));
+        Radio(themes, L.T("Aucun (Apple Music d'origine)", "None (original Apple Music)"), string.IsNullOrEmpty(activeTheme), () => SetTheme(null));
         foreach (var t in Themes.List())
             Radio(themes, t.Name, string.Equals(activeTheme, t.Id, StringComparison.OrdinalIgnoreCase), () => SetTheme(t.Id));
         Sep(themes);
-        Item(themes, "Modifier custom.css", () => OpenPath(Paths.CustomCss));
-        Item(themes, "Ouvrir le dossier des thèmes", () => OpenPath(Paths.UserThemes));
+        Item(themes, L.T("Modifier custom.css", "Edit custom.css"), () => OpenPath(Paths.CustomCss));
+        Item(themes, L.T("Ouvrir le dossier des thèmes", "Open themes folder"), () => OpenPath(Paths.UserThemes));
 
         var plugins = TopMenu("Plugins");
         foreach (var p in Plugins.List)
         {
-            var item = Check(plugins, p.Name + (p.IsUser ? " (perso)" : ""), Plugins.IsEnabled(p), v =>
+            var item = Check(plugins, p.Name + (p.IsUser ? L.T(" (perso)", " (custom)") : ""), Plugins.IsEnabled(p), v =>
             {
                 Plugins.SetEnabled(p.Id, v);
                 ReloadPlugins();
@@ -714,25 +740,25 @@ internal sealed class MainForm : Form
             item.ToolTipText = p.Description;
         }
         if (Plugins.List.Count > 0) Sep(plugins);
-        Item(plugins, "Ouvrir le dossier des plugins", () => OpenPath(Paths.UserPlugins));
-        Item(plugins, "Recharger les plugins", ReloadPlugins, "Ctrl+Maj+R");
+        Item(plugins, L.T("Ouvrir le dossier des plugins", "Open plugins folder"), () => OpenPath(Paths.UserPlugins));
+        Item(plugins, L.T("Recharger les plugins", "Reload plugins"), ReloadPlugins, ctrlShift);
 
-        var features = TopMenu("Fonctions");
-        Check(features, "Morceau en cours dans le titre", Settings.Get("features.nowPlayingTitle", true),
+        var features = TopMenu(L.T("Fonctions", "Features"));
+        Check(features, L.T("Morceau en cours dans le titre", "Current song in the window title"), Settings.Get("features.nowPlayingTitle", true),
             v => { Settings.Set("features.nowPlayingTitle", v); UpdateTitle(); });
-        Check(features, "Notifications de morceau", Settings.Get("features.notifications", false),
+        Check(features, L.T("Notifications de morceau", "Song notifications"), Settings.Get("features.notifications", false),
             v => Settings.Set("features.notifications", v));
-        Check(features, "Raccourcis globaux (Ctrl+Alt+P / ← / → / Début)", Settings.Get("features.hotkeys", true),
-            v => { Settings.Set("features.hotkeys", v); ApplyHotkeys(); });
-        Item(features, "Modifier les raccourcis (settings.json)", () => { Settings.Flush(); OpenPath(Paths.SettingsFile); });
+        Check(features, L.T("Raccourcis globaux (Ctrl+Alt+P / ← / → / Début)", "Global shortcuts (Ctrl+Alt+P / ← / → / Home)"),
+            Settings.Get("features.hotkeys", true), v => { Settings.Set("features.hotkeys", v); ApplyHotkeys(); });
+        Item(features, L.T("Modifier les raccourcis (settings.json)", "Edit shortcuts (settings.json)"), () => { Settings.Flush(); OpenPath(Paths.SettingsFile); });
         features.DropDownItems.Add(new ToolStripSeparator());
         Check(features, "Discord Rich Presence", Settings.Get("features.discord", true),
             v => { Settings.Set("features.discord", v); ApplyDiscord(); });
-        Item(features, "Application Discord perso (facultatif)…", AskDiscordClientId);
+        Item(features, L.T("Application Discord perso (facultatif)…", "Custom Discord application (optional)…"), AskDiscordClientId);
 
         var nav = TopMenu("Navigation");
-        Item(nav, "Précédent", () => { if (Core?.CanGoBack == true) Core.GoBack(); }, "Alt+←");
-        Item(nav, "Suivant", () => { if (Core?.CanGoForward == true) Core.GoForward(); }, "Alt+→");
+        Item(nav, L.T("Précédent", "Back"), () => { if (Core?.CanGoBack == true) Core.GoBack(); }, "Alt+←");
+        Item(nav, L.T("Suivant", "Forward"), () => { if (Core?.CanGoForward == true) Core.GoForward(); }, "Alt+→");
     }
 
     private ToolStripMenuItem TopMenu(string text)

@@ -1,5 +1,13 @@
 # Historique des versions
 
+## v0.4.1 — 30 novembre 2026
+
+- **Version anglaise** : Nova, la Vue Focus, les menus, la zone de notification, les boîtes de dialogue et le bouton Discord. Choix dans ⋯ → Affichage → Langue / Language (Comme Windows, Français, English). Le changement est immédiat, sans redémarrer.
+- Barre du haut : « nova » sans le point vert, aligné avec les onglets et la flèche (il était 3 px trop bas).
+- La flèche retour garde toujours sa place (grisée sans page précédente), donc rien ne bouge en haut à gauche.
+- Retrait d'une entrée de menu orpheline (« Personnaliser l'interface… »).
+- README en anglais.
+
 ## v0.4.0 — 30 novembre 2026
 
 **Page artiste**
