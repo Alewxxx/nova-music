@@ -1,5 +1,14 @@
 # Historique des versions
 
+## v0.4.0 — 30 novembre 2026
+
+**Page artiste**
+- Toutes les sorties classées par type : Albums, Singles et EP, Live, Compilations.
+- Nouvelle section « Apparaît sur » (featurings, sorties d'autres artistes), plus les playlists de l'artiste et les artistes similaires.
+- « Dernière sortie » mise en avant, avec son type et sa date de sortie, à côté des titres populaires.
+- Bouton « Tout voir » sur chaque section, qui ouvre la liste complète chargée page par page.
+- Les cartes indiquent le type et l'année (« Single · 2024 », « EP · 2023 »), et les noms n'ont plus « - Single » / « - EP ».
+
 ## v0.3.0 — 30 novembre 2026
 
 **Recherche**

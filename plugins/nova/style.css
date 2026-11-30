@@ -1345,3 +1345,36 @@ html.nx-on #nx-app {
     height: auto;
   }
 }
+
+/* ==========================================================================
+   v0.4 — page artiste : sorties par type, « Tout voir »
+   ========================================================================== */
+.nx-section h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.nx-more {
+  flex: none;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--dim) !important;
+  font: 600 13px/1 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif !important;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.nx-more:hover {
+  color: var(--accent) !important;
+}
+
+.nx-artist-top--single {
+  grid-template-columns: 1fr;
+}
+
+.nx-artist-top .nx-row--head {
+  display: none;
+}

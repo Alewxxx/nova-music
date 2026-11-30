@@ -328,12 +328,35 @@ const open = (it) => {
 };
 
 // ------------------------------------------------------------------ composants
-const toItem = (r) => {
+// Type de sortie d'après les infos d'Apple (« - Single » / « - EP » en fin de nom).
+const releaseKind = (a) => (a.isSingle || / - Single$/.test(a.name || '') ? 'Single'
+  : / - EP$/.test(a.name || '') ? 'EP' : a.isCompilation ? 'Compilation' : 'Album');
+const cleanName = (n) => String(n || '').replace(/ - (Single|EP)$/, '');
+
+// Sections de la page artiste : [vue Apple, titre, contexte des cartes].
+// 'release' : sorties de l'artiste lui-même → la carte affiche « Single · 2024 » plutôt que l'artiste.
+const ARTIST_SECTIONS = [
+  ['full-albums', 'Albums', 'release'],
+  ['singles', 'Singles et EP', 'release'],
+  ['live-albums', 'Live', 'release'],
+  ['compilation-albums', 'Compilations', 'release'],
+  ['appears-on-albums', 'Apparaît sur'],
+  ['featured-playlists', 'Playlists'],
+  ['similar-artists', 'Artistes similaires'],
+];
+const ARTIST_VIEWS = ['top-songs', 'latest-release', ...ARTIST_SECTIONS.map(([k]) => k)];
+const moreBtn = (onClick) => h('button', { class: 'nx-more', textContent: 'Tout voir', onclick: onClick });
+
+const toItem = (r, ctx) => {
   const a = r.attributes || {};
   const isArtist = r.type === 'artists';
+  const year = a.releaseDate?.slice(0, 4);
   let sub = '';
   if (r.type.includes('playlist')) sub = a.curatorName || (r.type === 'library-playlists' ? 'Ta playlist' : 'Playlist');
-  else if (r.type.includes('album')) sub = [a.artistName, a.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ');
+  else if (r.type.includes('album')) {
+    sub = (ctx === 'release' ? [releaseKind(a), year] : [a.artistName, year]).filter(Boolean).join(' · ');
+    return { type: r.type, id: r.id, name: cleanName(a.name) || '—', sub, artwork: a.artwork, round: false };
+  }
   else if (r.type === 'stations') sub = 'Station';
   else if (isArtist) sub = a.genreNames?.[0] || 'Artiste';
   else sub = a.artistName || '';
@@ -619,24 +642,73 @@ const VIEWS = {
           h('button', { class: 'nx-btn nx-btn--primary', onclick: () => playTop(0, false) }, icon('play'), 'Titres populaires'),
           h('button', { class: 'nx-btn', onclick: () => playTop(undefined, true) }, icon('shuffle'), 'Aléatoire'))));
     const list = trackList({ showArt: true, showAlbum: true, onPlay: (i) => playTop(i, false) });
-    const albums = h('div', { class: 'nx-grid' }, skeletonCards(6));
-    main.append(hero, section('Titres populaires', list.el), section('Albums', albums));
+    const topRow = h('div', { class: 'nx-search-top nx-artist-top' }, section('Titres populaires', list.el));
+    const sections = h('div', null, h('div', { class: 'nx-grid' }, skeletonCards(6)));
+    main.append(hero, topRow, sections);
 
-    const r = await api(`/v1/catalog/${sf()}/artists/${view.id}`, { views: 'top-songs,full-albums' });
+    const r = await api(`/v1/catalog/${sf()}/artists/${view.id}`, { views: ARTIST_VIEWS.join(',') });
     if (!alive()) return;
     const d = r.data?.[0] || {};
     const a = d.attributes || {};
-    if (a.name) title.textContent = a.name;
+    const name = a.name || seed.name || '';
+    title.textContent = name;
     kicker.textContent = ['Artiste', a.genreNames?.[0]].filter(Boolean).join(' · ');
     if (a.artwork) {
-      if (!seed.artwork) photo.replaceChildren(artBox(a.artwork, a.name, 320, '', true));
+      if (!seed.artwork) photo.replaceChildren(artBox(a.artwork, name, 320, '', true));
       hero.querySelector('.nx-hero-bg').style.backgroundImage = `url("${artUrl(a.artwork, 120)}")`;
     }
-    top = d.views?.['top-songs']?.data || [];
-    list.append(top);
+    const views = d.views || {};
+    const more = (key, label) => () => go({ name: 'artistMore', id: view.id, artist: name, key, label });
+
+    // Dernière sortie (à gauche) + titres populaires (5, à droite).
+    const latest = views['latest-release']?.data?.[0];
+    if (latest) topRow.prepend(h('section', { class: 'nx-section' }, h('h2', { textContent: 'Dernière sortie' }), topCard(latest, 'release')));
+    else topRow.classList.add('nx-artist-top--single');
+    top = views['top-songs']?.data || [];
+    list.append(top.slice(0, latest ? 5 : 10));
     if (!top.length) list.empty('Aucun titre.');
-    const al = d.views?.['full-albums']?.data || [];
-    albums.replaceChildren(...(al.length ? al.map((x) => card(toItem(x))) : [h('div', { class: 'nx-empty nx-empty--small', textContent: 'Aucun album.' })]));
+    if (top.length > 5 || views['top-songs']?.next) topRow.lastElementChild.querySelector('h2').append(moreBtn(more('top-songs', 'Titres populaires')));
+
+    // Albums, singles et EP, live, compilations, apparitions, playlists, artistes similaires.
+    const blocks = [];
+    for (const [key, label, ctx] of ARTIST_SECTIONS) {
+      const items = views[key]?.data || [];
+      if (!items.length) continue;
+      const s = section(label, h('div', { class: 'nx-shelf' }, items.map((x, i) => card(toItem(x, ctx), i < 6))));
+      if (items.length > 6 || views[key]?.next) s.querySelector('h2').append(moreBtn(more(key, label)));
+      blocks.push(s);
+    }
+    sections.replaceChildren(...(blocks.length ? blocks : [h('div', { class: 'nx-empty nx-empty--small', textContent: 'Aucune sortie trouvée.' })]));
+  },
+
+  // « Tout voir » d'une section d'artiste : grille (ou liste de titres) chargée page par page.
+  async artistMore(view, alive) {
+    const isSongs = view.key === 'top-songs';
+    const ctx = (ARTIST_SECTIONS.find(([k]) => k === view.key) || [])[2];
+    main.append(h('header', { class: 'nx-head' }, h('div', null,
+      h('div', { class: 'nx-kicker' }, link(view.artist, () => back(), `Revenir à ${view.artist}`)),
+      h('h1', { textContent: view.label }))));
+    let items = [];
+    const list = isSongs ? trackList({ onPlay: (i) => playWith([{ songs: items.map((t) => t.id), startWith: i }]) }) : null;
+    const grid = isSongs ? null : h('div', { class: 'nx-grid' }, skeletonCards(12));
+    main.append(isSongs ? list.el : grid);
+    let shown = 0;
+    const first = await api(`/v1/catalog/${sf()}/artists/${view.id}/view/${view.key}`, { limit: 50 });
+    items = await paged(first, { limit: 50 }, 500, (all) => {
+      if (!alive()) return;
+      items = all;
+      if (isSongs) list.append(all);
+      else {
+        if (!shown) grid.replaceChildren();
+        grid.append(...all.slice(shown).map((x, i) => card(toItem(x, ctx), shown + i < 12)));
+      }
+      shown = all.length;
+    });
+    if (!alive()) return;
+    if (!items.length) {
+      if (isSongs) list.empty('Aucun titre.');
+      else grid.replaceChildren(h('div', { class: 'nx-empty nx-empty--small', textContent: 'Rien ici.' }));
+    }
   },
 
   // Page « tous les résultats » : filtres, meilleur résultat + titres, puis rangées qui défilent.
@@ -711,12 +783,16 @@ const VIEWS = {
 
 const KIND = { artists: 'Artiste', albums: 'Album', playlists: 'Playlist', songs: 'Titre', stations: 'Station', 'library-songs': 'Titre', 'library-albums': 'Album', 'library-playlists': 'Ta playlist' };
 
-const topCard = (r) => {
-  const it = toItem(r);
+// ctx 'release' : dernière sortie d'un artiste → date de sortie complète à la place de l'artiste.
+const topCard = (r, ctx) => {
+  const it = toItem(r, ctx);
+  const a = r.attributes || {};
+  const pill = r.type.includes('album') ? releaseKind(a) : KIND[r.type] || '';
+  const sub = ctx === 'release' && a.releaseDate ? `Sortie le ${fmtDate(a.releaseDate)}` : it.sub;
   return h('div', { class: `nx-top-card${it.round ? ' nx-top-card--round' : ''}`, tabIndex: 0, onclick: () => open(it) },
     artBox(it.artwork, it.name, 128, 'nx-top-art', true),
     h('div', { class: 'nx-top-name', textContent: it.name, title: it.name }),
-    h('div', { class: 'nx-top-sub' }, h('b', { class: 'nx-pill', textContent: KIND[r.type] || '' }), it.sub ? h('span', { textContent: it.sub }) : null),
+    h('div', { class: 'nx-top-sub' }, h('b', { class: 'nx-pill', textContent: pill }), sub ? h('span', { textContent: sub }) : null),
     h('button', { class: 'nx-card-play', title: 'Lecture', onclick: (e) => { e.stopPropagation(); playItem(it); } }, icon('play')));
 };
 

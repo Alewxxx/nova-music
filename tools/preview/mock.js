@@ -69,9 +69,26 @@
       return { data: i % 5 === 0 ? [artist(i), artist(i + 1)] : [artist(i)] };
     }
     if ((m = p.match(/\/songs\/so(\d+)\/albums$/))) return { data: [album(Number(m[1]) % 6)] };
+    if ((m = p.match(/\/artists\/ar(\d+)\/view\/([a-z-]+)$/))) {
+      const key = m[2];
+      if (key === 'top-songs') return { data: range(25, song) };
+      if (key === 'similar-artists') return { data: range(12, (i) => artist(i + 1)) };
+      return { data: range(18, (i) => album(i + (key === 'singles' ? 3 : 0))) };
+    }
     if ((m = p.match(/\/artists\/ar(\d+)$/))) {
       const a = artist(Number(m[1]));
-      a.views = { 'top-songs': { data: range(10, song) }, 'full-albums': { data: range(6, album) } };
+      const singles = range(10, (i) => { const s = album(i * 4 + 3); s.attributes.artistName = a.attributes.name; return s; });
+      a.views = {
+        'top-songs': { data: range(10, song), next: '/v1/catalog/fr/artists/x/view/top-songs?offset=10' },
+        'latest-release': { data: [singles[0]] },
+        'full-albums': { data: range(3, album) },
+        singles: { data: singles, next: '/v1/catalog/fr/artists/x/view/singles?offset=10' },
+        'live-albums': { data: [] },
+        'compilation-albums': { data: [] },
+        'appears-on-albums': { data: range(2, (i) => { const x = album(i + 1); x.attributes.name = `Featuring ${i + 1} (feat. ${a.attributes.name}) - Single`; return x; }) },
+        'featured-playlists': { data: range(3, (i) => playlist(i)) },
+        'similar-artists': { data: range(8, (i) => artist(i + 1)), next: '/v1/catalog/fr/artists/x/view/similar-artists?offset=8' },
+      };
       return { data: [a] };
     }
     console.warn('[mock] route inconnue', path, params);
