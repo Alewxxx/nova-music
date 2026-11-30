@@ -1,0 +1,7 @@
+{
+  "id": "thin-scrollbars",
+  "name": "Barres de défilement fines",
+  "version": "1.0.0",
+  "description": "Exemple de plugin 100 % CSS : barres de défilement discrètes.",
+  "style": "style.css"
+}

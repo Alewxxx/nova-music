@@ -1,0 +1,8 @@
+{
+  "id": "vue-focus",
+  "name": "Vue Focus",
+  "version": "1.0.0",
+  "description": "Exemple d'interface 100 % perso : écran « en cours de lecture » plein écran (F9 ou bouton rond en bas à droite).",
+  "renderer": "renderer.js",
+  "style": "style.css"
+}

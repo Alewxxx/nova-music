@@ -1,0 +1,21 @@
+/* name: Noir OLED */
+/* Noir pur, idéal pour les écrans OLED. À utiliser avec Affichage > Apparence > Sombre. */
+:root:root {
+  color-scheme: dark;
+  --pageBG: #000;
+  --pageBG-rgb: 0, 0, 0;
+  --pageBG-dark: #000;
+  --pageBG-dark-rgb: 0, 0, 0;
+  --navSidebarBG: #000;
+  --navSidebarSelectedState: #ffffff1f;
+  --shelfBG: #ffffff08;
+  --opaqueShelfBG: #111;
+  --playerBackground: #0b0b0bf2;
+  --playerBackgroundFallback: #0b0b0b;
+  --miniPlayerBackground: #0b0b0bf2;
+  --fallbackMaterialBG: #000000f7;
+}
+
+body {
+  background: #000;
+}

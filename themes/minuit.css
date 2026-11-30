@@ -1,0 +1,30 @@
+/* name: Minuit */
+/*
+  Bleu nuit + accent rose. À utiliser avec Affichage > Apparence > Sombre.
+  Variables relevées sur music.apple.com (nov. 2026). `:root:root` passe devant les règles d'Apple.
+*/
+:root:root {
+  color-scheme: dark;
+  --pageBG: #0e1020;
+  --pageBG-rgb: 14, 16, 32;
+  --pageBG-dark: #0e1020;
+  --pageBG-dark-rgb: 14, 16, 32;
+  --navSidebarBG: #151830;
+  --navSidebarSelectedState: #ff5e7833;
+  --shelfBG: #ffffff0a;
+  --opaqueShelfBG: #1a1d38;
+  --lockupHoverBGColor: #2a2f5a66;
+  --playerBackground: #1a1d38e6;
+  --playerBackgroundFallback: #1a1d38f7;
+  --miniPlayerBackground: #1a1d38e6;
+  --fallbackMaterialBG: #0e1020f7;
+  --keyColor: #ff5e78;
+  --keyColor-rgb: 255, 94, 120;
+  --musicKeyColor: #ff5e78;
+  --keyColorBG: #ff5e78;
+  --keyAccentColor: #ff8fa3;
+}
+
+body {
+  background: var(--pageBG);
+}

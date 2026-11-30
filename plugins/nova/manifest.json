@@ -1,0 +1,8 @@
+{
+  "id": "nova",
+  "name": "Nova (nouvelle interface)",
+  "version": "1.0.0",
+  "description": "Remplace toute l'interface d'Apple Music par une interface neuve (playlists, recherche, artistes, albums). Seule la barre de lecture d'Apple est gardée. F7 : revenir à l'interface d'Apple.",
+  "renderer": "renderer.js",
+  "style": "style.css"
+}
