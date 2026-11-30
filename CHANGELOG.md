@@ -1,0 +1,29 @@
+# Historique des versions
+
+## v0.3.0 — 30 novembre 2026
+
+**Recherche**
+- Les résultats s'affichent dans un panneau sous la barre de recherche, sans quitter la page en cours : meilleurs résultats, titres, artistes, albums, playlists et tes propres playlists.
+- Navigation au clavier dans le panneau : ↑ et ↓ pour choisir, Entrée pour ouvrir, Échap pour fermer.
+- Nouvelle page « tous les résultats » : filtres (Tout, Titres, Artistes, Albums, Playlists, Ma bibliothèque), carte « Meilleur résultat », rangées qui défilent horizontalement.
+
+**Pages album, playlist et titres**
+- Album : type (Album, Single, EP, Compilation), artiste cliquable, année, genre, date de sortie complète, label et copyright, numéros de piste.
+- Playlist : créateur et date de mise à jour.
+- Partout, l'artiste et l'album d'un titre sont cliquables. Quand un titre a plusieurs artistes, un petit menu permet de choisir.
+- Badge « E » sur les titres explicites.
+
+**Le reste**
+- Images : chargement plus rapide et plus fiable (tailles standard mises en cache, priorité aux images visibles).
+- Discord Rich Presence activée par défaut, sans rien à créer.
+- Icône perso possible avec `tools/make-custom-icon.ps1` (gardée hors du dépôt).
+- Aperçu hors ligne de l'interface pour développer : `tools/preview`.
+- Numéro de version dans le menu ⋯.
+
+## v0.2.0 — 29 novembre 2026
+
+Première version publique.
+- Interface Nova : playlists, écoutés récemment, recherche, pages playlist, album et artiste. La barre de lecture d'Apple est conservée.
+- Fenêtre moderne sans barre de titre Windows, menus sombres.
+- Discord Rich Presence (avec son propre ID d'application).
+- Plugins, thèmes, `custom.css`, zone de notification, raccourcis globaux, notifications de morceau.

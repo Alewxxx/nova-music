@@ -13,8 +13,11 @@
     <!-- Le paquet WebView2 embarque aussi une DLL WPF inutilisée ici : avertissement sans conséquence. -->
     <MSBuildWarningsAsMessages>MSB3277</MSBuildWarningsAsMessages>
     <Product>Nova</Product>
-    <ApplicationIcon>assets\nova.ico</ApplicationIcon>
-    <Version>0.2.0</Version>
+    <!-- Icône perso (assets\custom.ico, non publiée) si elle existe ; -p:UseCustomIcon=false pour les Releases. -->
+    <UseCustomIcon Condition="'$(UseCustomIcon)' == '' And Exists('assets\custom.ico')">true</UseCustomIcon>
+    <ApplicationIcon Condition="'$(UseCustomIcon)' == 'true'">assets\custom.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(UseCustomIcon)' != 'true'">assets\nova.ico</ApplicationIcon>
+    <Version>0.3.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -24,6 +27,7 @@
   <!-- Scripts de page, plugins et thèmes intégrés copiés à côté de l'exe. -->
   <ItemGroup>
     <None Include="page\**\*;plugins\**\*;themes\**\*;assets\nova.ico" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="assets\custom.ico" Condition="'$(UseCustomIcon)' == 'true'" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -533,12 +533,6 @@ html.nx-on #nx-app {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0;
-  transition: opacity 0.25s ease;
-}
-
-.nx-art img.ld {
-  opacity: 1;
 }
 
 .nx-art--ph {
@@ -684,8 +678,6 @@ html.nx-on #nx-app {
   padding: 0 12px;
   border-radius: 10px;
   cursor: pointer;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 60px;
   transition: background-color 0.12s ease;
 }
 
@@ -969,5 +961,387 @@ html.nx-on #nx-app {
   .nx-track-album,
   .nx-row--head > :nth-child(3):not(:last-child) {
     display: none;
+  }
+}
+
+/* ==========================================================================
+   v0.3 — recherche rapide, page de résultats, liens, détails album
+   ========================================================================== */
+
+/* ---------- Liens (artiste, album) ---------- */
+.nx-link {
+  cursor: pointer;
+  border-radius: 3px;
+  transition: color 0.12s ease;
+}
+
+.nx-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nx-track-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nx-track-name > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nx-explicit {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* ---------- Détails album / playlist ---------- */
+.nx-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  margin: -2px 0 10px;
+  color: var(--dim);
+  font-size: 15px;
+}
+
+.nx-byline:empty {
+  display: none;
+}
+
+.nx-byline > * + *::before {
+  content: "·";
+  margin-right: 10px;
+  color: var(--dim);
+}
+
+.nx-byline .nx-link,
+.nx-byline-strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.nx-footnote {
+  margin: 22px 12px 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* ---------- Petit menu (plusieurs artistes) ---------- */
+#nx-picker {
+  position: fixed;
+  z-index: 10003;
+  display: none;
+  flex-direction: column;
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+#nx-picker.on {
+  display: flex;
+}
+
+#nx-picker button {
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+#nx-picker button:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* ---------- Recherche rapide : panneau sous la barre ---------- */
+#nx-pop {
+  position: fixed;
+  z-index: 10002;
+  display: none;
+  max-height: 640px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(22, 22, 28, 0.98);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  animation: nx-pop-in 0.14s ease-out;
+}
+
+#nx-pop.on {
+  display: block;
+}
+
+@keyframes nx-pop-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+.nx-pop-title {
+  padding: 10px 10px 4px;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.nx-pop-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.nx-pop-item.on {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.nx-pop-art {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.nx-pop-art.round {
+  border-radius: 50%;
+}
+
+.nx-pop-art .nx-art--ph span {
+  font-size: 17px;
+}
+
+.nx-pop-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.nx-pop-name,
+.nx-pop-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nx-pop-name {
+  font-weight: 600;
+}
+
+.nx-pop-sub {
+  color: var(--dim);
+  font-size: 12.5px;
+}
+
+.nx-pop-hint {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--accent-ink);
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.nx-pop-item.on .nx-pop-hint {
+  opacity: 1;
+}
+
+.nx-pop-hint svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.nx-pop-empty {
+  padding: 18px 12px;
+  color: var(--dim);
+}
+
+.nx-pop-all {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 11px 12px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 10px 10px;
+  background: none;
+  color: var(--accent) !important;
+  font-weight: 600 !important;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nx-pop-all:hover {
+  background: rgba(215, 255, 60, 0.07);
+}
+
+/* ---------- Page de résultats ---------- */
+.nx-head--search {
+  margin-bottom: 16px;
+}
+
+.nx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.nx-chip {
+  padding: 7px 15px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--dim) !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.nx-chip:hover {
+  color: var(--text) !important;
+}
+
+.nx-chip.on {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink) !important;
+}
+
+.nx-search-top {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.6fr);
+  gap: 28px;
+}
+
+.nx-search-top .nx-row--head {
+  display: none;
+}
+
+.nx-top-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: calc(100% - 38px);
+  min-height: 250px;
+  padding: 22px;
+  border-radius: 16px;
+  background: var(--panel);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.nx-top-card:hover {
+  background: var(--panel-2);
+}
+
+.nx-top-art {
+  width: 112px !important;
+  height: 112px !important;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.nx-top-card--round .nx-top-art {
+  border-radius: 50%;
+}
+
+.nx-top-name {
+  overflow: hidden;
+  font: 800 30px/1.1 var(--display);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nx-top-sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--dim);
+}
+
+.nx-top-sub span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nx-pill {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.nx-top-card .nx-card-play {
+  right: 20px;
+  bottom: 20px;
+}
+
+.nx-top-card:hover .nx-card-play {
+  opacity: 1;
+  transform: none;
+}
+
+/* Rangées qui défilent horizontalement */
+.nx-shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 170px;
+  gap: 20px;
+  margin: 0 -8px;
+  padding: 4px 8px 14px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: #2a2a33 transparent;
+}
+
+.nx-shelf > .nx-card {
+  scroll-snap-align: start;
+}
+
+@media (max-width: 980px) {
+  .nx-search-top {
+    grid-template-columns: 1fr;
+  }
+
+  .nx-top-card {
+    height: auto;
   }
 }

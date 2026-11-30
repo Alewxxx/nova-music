@@ -420,15 +420,20 @@ internal sealed class MainForm : Form
     private DiscordRpc? discord;
     private JsonObject? lastNowPlaying;
 
+    /// <summary>Application Discord de Nova : la Rich Presence marche tout de suite, sans rien créer.
+    /// (Un ID d'application Discord n'est pas un secret ; on peut le remplacer par le sien dans le menu.)</summary>
+    private const string DefaultDiscordClientId = "1576722756072902838";
+
     private static bool IsDiscordId(string? id) => id is { Length: >= 15 and <= 22 } && id.All(char.IsAsciiDigit);
 
-    /// <summary>(Re)lance la Rich Presence selon les réglages ; sans ID d'application, elle reste coupée.</summary>
+    /// <summary>(Re)lance la Rich Presence selon les réglages (activée par défaut avec l'application de Nova).</summary>
     private void ApplyDiscord()
     {
         discord?.Dispose();
         discord = null;
+        if (!Settings.Get("features.discord", true)) return;
         var id = Settings.Get<string?>("discord.clientId", null);
-        if (!Settings.Get("features.discord", true) || !IsDiscordId(id)) return;
+        if (!IsDiscordId(id)) id = DefaultDiscordClientId;
         discord = new DiscordRpc(id!);
         discord.SetActivity(DiscordRpc.BuildListening(lastNowPlaying));
     }
@@ -436,7 +441,7 @@ internal sealed class MainForm : Form
     private void AskDiscordClientId()
     {
         var id = InputDialog.Show(this, "Discord Rich Presence",
-            "Colle l'« Application ID » de ton application Discord\n(discord.com/developers/applications) :",
+            "Facultatif : l'« Application ID » de ta propre application Discord.\nLaisse vide pour utiliser celle de Nova.",
             Settings.Get("discord.clientId", ""));
         if (id == null) return;
         id = id.Trim();
@@ -656,6 +661,10 @@ internal sealed class MainForm : Form
     private void BuildMenuItems()
     {
         var launcher = TopMenu("Nova");
+        var v = typeof(MainForm).Assembly.GetName().Version;
+        Item(launcher, $"Nova v{v?.ToString(3)} — nouveautés et mises à jour",
+            () => OpenExternal("https://github.com/Alewxxx/nova-music/releases"));
+        Sep(launcher);
         Item(launcher, "Page de démarrage", () => Core?.Navigate(StartUrl));
         Item(launcher, "Personnaliser l'interface…", () => SendToPage("interface:open", null), "F8");
         Item(launcher, "Recharger la page", () => Core?.Reload(), "Ctrl+R");
@@ -719,7 +728,7 @@ internal sealed class MainForm : Form
         features.DropDownItems.Add(new ToolStripSeparator());
         Check(features, "Discord Rich Presence", Settings.Get("features.discord", true),
             v => { Settings.Set("features.discord", v); ApplyDiscord(); });
-        Item(features, "ID de l'application Discord…", AskDiscordClientId);
+        Item(features, "Application Discord perso (facultatif)…", AskDiscordClientId);
 
         var nav = TopMenu("Navigation");
         Item(nav, "Précédent", () => { if (Core?.CanGoBack == true) Core.GoBack(); }, "Alt+←");

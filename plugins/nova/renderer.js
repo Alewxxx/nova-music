@@ -79,10 +79,13 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 const stripTags = (s) => String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+// Tailles standard : la même pochette est réutilisée (cache) entre la grille, la liste et l'en-tête.
+const ART_SIZES = [64, 128, 256, 512, 1024];
 const artUrl = (artwork, px) => {
   const url = artwork && artwork.url;
   if (!url) return null;
-  const size = Math.round(px * Math.min(2, window.devicePixelRatio || 1));
+  const want = px * Math.min(2, window.devicePixelRatio || 1);
+  const size = ART_SIZES.find((s) => s >= want) || 1024;
   return url.replace('{w}', size).replace('{h}', size).replace('{c}', 'bb').replace('{f}', 'jpg');
 };
 const hue = (str) => {
@@ -90,24 +93,21 @@ const hue = (str) => {
   for (const ch of String(str || '')) x = (x * 31 + ch.charCodeAt(0)) >>> 0;
   return x % 360;
 };
-// eager : grande pochette visible tout de suite (chargée en priorité) ; sinon chargement différé.
-// Chaque image apparaît en fondu une fois chargée.
+// eager : visible tout de suite (chargée en priorité) ; sinon chargement différé natif, déclenché
+// bien avant d'arriver à l'écran. L'image ne dépend d'aucun événement pour s'afficher.
 const artBox = (artwork, name, px, extra = '', eager = false) => {
   const src = artUrl(artwork, px);
   if (src) {
-    const img = h('img', {
-      src, alt: '', decoding: 'async', loading: eager ? 'eager' : 'lazy',
-      onload: (e) => e.target.classList.add('ld'),
-      onerror: (e) => e.target.classList.add('ld'),
-    });
+    const img = h('img', { alt: '', decoding: 'async', loading: eager ? 'eager' : 'lazy' });
     if (eager) img.fetchPriority = 'high';
+    img.src = src; // après « loading » pour que le mode de chargement soit bien pris en compte
     return h('div', { class: `nx-art ${extra}` }, img);
   }
   return h('div', { class: `nx-art nx-art--ph ${extra}`, style: `--h:${hue(name)}` },
     h('span', { textContent: (String(name || '?').trim().charAt(0) || '?').toUpperCase() }));
 };
 const mosaic = (artworks, px) => h('div', { class: 'nx-art nx-art--mosaic' },
-  artworks.slice(0, 4).map((a) => h('img', { src: artUrl(a, px / 2), alt: '', decoding: 'async', class: 'ld' })));
+  artworks.slice(0, 4).map((a) => h('img', { src: artUrl(a, px / 2), alt: '', decoding: 'async' })));
 
 let toastTimer = null;
 const toastEl = h('div', { id: 'nx-toast' });
@@ -235,6 +235,7 @@ const tabs = {
   playlists: h('button', { class: 'nx-tab', textContent: 'Playlists', onclick: () => go({ name: 'playlists' }, { root: true }) }),
   recents: h('button', { class: 'nx-tab', textContent: 'Récents', onclick: () => go({ name: 'recents' }, { root: true }) }),
 };
+const searchBox = h('label', { class: 'nx-search' }, icon('search'), searchInput, h('kbd', { textContent: 'Ctrl K' }));
 const backBtn = h('button', { class: 'nx-icon-btn nx-back', title: 'Retour (Échap)', onclick: () => back() }, icon('back'));
 const maxBtn = h('button', { class: 'nx-win-btn', title: 'Agrandir', onclick: () => launcher.emit('window:maximize') }, icon('maximize'));
 const app = h('div', { id: 'nx-app' },
@@ -243,7 +244,7 @@ const app = h('div', { id: 'nx-app' },
       backBtn,
       h('div', { class: 'nx-brand' }, h('i'), 'nova'),
       h('nav', { class: 'nx-tabs' }, tabs.playlists, tabs.recents)),
-    h('label', { class: 'nx-search' }, icon('search'), searchInput, h('kbd', { textContent: 'Ctrl K' })),
+    searchBox,
     h('div', { class: 'nx-top-right' },
       h('button', {
         class: 'nx-icon-btn', title: 'Vue Focus (F9)',
@@ -293,8 +294,11 @@ const render = (view) => {
         diag('view', { view: view.name, error: String(e?.message || e) });
       });
   };
-  if (document.startViewTransition && !reduceMotion && document.documentElement.classList.contains('nx-on')) {
-    document.startViewTransition(paint);
+  // Transition animée seulement si la fenêtre est visible (sinon Chromium ne dessine pas et l'abandonne).
+  if (document.startViewTransition && !reduceMotion && document.visibilityState === 'visible'
+      && document.documentElement.classList.contains('nx-on')) {
+    const vt = document.startViewTransition(paint);
+    for (const p of [vt.ready, vt.finished, vt.updateCallbackDone]) p?.catch(() => {});
   } else {
     paint();
   }
@@ -328,7 +332,7 @@ const toItem = (r) => {
   const a = r.attributes || {};
   const isArtist = r.type === 'artists';
   let sub = '';
-  if (r.type.includes('playlist')) sub = a.curatorName || 'Playlist';
+  if (r.type.includes('playlist')) sub = a.curatorName || (r.type === 'library-playlists' ? 'Ta playlist' : 'Playlist');
   else if (r.type.includes('album')) sub = [a.artistName, a.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ');
   else if (r.type === 'stations') sub = 'Station';
   else if (isArtist) sub = a.genreNames?.[0] || 'Artiste';
@@ -336,13 +340,13 @@ const toItem = (r) => {
   return { type: r.type, id: r.id, name: a.name || '—', sub, artwork: a.artwork, round: isArtist };
 };
 
-const card = (it) => h('div', {
+const card = (it, eager = false) => h('div', {
   class: `nx-card${it.round ? ' nx-card--round' : ''}`, tabIndex: 0,
   onclick: () => open(it),
   onkeydown: (e) => { if (e.key === 'Enter') open(it); },
 },
 h('div', { class: 'nx-card-art' },
-  artBox(it.artwork, it.name, 240),
+  artBox(it.artwork, it.name, 240, '', eager),
   h('button', { class: 'nx-card-play', title: 'Lecture', onclick: (e) => { e.stopPropagation(); playItem(it); } }, icon('play'))),
 h('div', { class: 'nx-card-title', textContent: it.name, title: it.name }),
 it.sub ? h('div', { class: 'nx-card-sub', textContent: it.sub }) : null);
@@ -361,8 +365,61 @@ const syncPlaying = () => {
   app.classList.toggle('nx-paused', !mk.isPlaying);
 };
 
+// ------------------------------------------------------------------ liens artiste / album
+const fmtDate = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+};
+const catalogSongId = (t) => (t.type === 'songs' ? t.id : t.attributes?.playParams?.catalogId) || null;
+
+// Artistes / album d'un morceau : relation déjà fournie, sinon demandée au catalogue (mise en cache).
+const songRelation = async (t, rel) => {
+  const own = t.relationships?.[rel]?.data;
+  if (own?.length && own[0].attributes) return own;
+  const id = catalogSongId(t);
+  if (!id) return own || [];
+  return (await api(`/v1/catalog/${sf()}/songs/${id}/${rel}`)).data || [];
+};
+
+// Petit menu (quand un morceau a plusieurs artistes, par ex. « Tove Lo & Stromae »).
+const picker = h('div', { id: 'nx-picker' });
+const closePicker = () => picker.classList.remove('on');
+const showPicker = (x, y, entries) => {
+  picker.replaceChildren(...entries.map((en) => h('button', { textContent: en.label, onclick: () => { closePicker(); en.run(); } })));
+  picker.classList.add('on');
+  const r = picker.getBoundingClientRect();
+  picker.style.left = `${Math.min(x, innerWidth - r.width - 8)}px`;
+  picker.style.top = `${Math.min(y + 6, innerHeight - r.height - 8)}px`;
+};
+document.addEventListener('mousedown', (e) => { if (!picker.contains(e.target)) closePicker(); }, true);
+
+const openArtists = (artists, x, y) => {
+  const list = artists.filter((a) => a?.id);
+  if (!list.length) { toast('Artiste introuvable'); return; }
+  const go1 = (a) => open({ type: 'artists', id: a.id, name: a.attributes?.name || '', artwork: a.attributes?.artwork });
+  if (list.length === 1) go1(list[0]);
+  else showPicker(x, y, list.map((a) => ({ label: a.attributes?.name || 'Artiste', run: () => go1(a) })));
+};
+const openArtistOf = async (t, e) => {
+  const { clientX: x, clientY: y } = e;
+  try { openArtists(await songRelation(t, 'artists'), x, y); } catch { toast('Artiste introuvable'); }
+};
+const openAlbumOf = async (t) => {
+  try {
+    const al = (await songRelation(t, 'albums'))[0];
+    if (al) open({ type: 'albums', id: al.id, name: al.attributes?.name || t.attributes?.albumName || '', artwork: al.attributes?.artwork });
+    else toast('Album introuvable');
+  } catch { toast('Album introuvable'); }
+};
+const link = (text, onClick, title) => h('span', {
+  class: 'nx-link', textContent: text, title: title || text,
+  onclick: (e) => { e.stopPropagation(); onClick(e); },
+});
+
 // Liste de morceaux rendue au fil de l'eau ; onPlay(index) lance la lecture à partir de ce morceau.
-const trackList = ({ showArt = true, showAlbum = true, onPlay }) => {
+// albumMode : numéros de piste de l'album, pas de pochette ni de colonne album.
+const trackList = ({ showArt = true, showAlbum = true, albumMode = false, onPlay }) => {
   const list = h('div', { class: `nx-tracks${showAlbum ? '' : ' nx-tracks--noalbum'}` },
     h('div', { class: 'nx-row nx-row--head' },
       h('div', { textContent: '#' }), h('div', { textContent: 'Titre' }),
@@ -376,17 +433,20 @@ const trackList = ({ showArt = true, showAlbum = true, onPlay }) => {
       const t = tracks[i];
       const a = t.attributes || {};
       const pp = a.playParams || {};
+      const num = albumMode && a.trackNumber ? a.trackNumber : i + 1;
       frag.append(h('div', {
         class: 'nx-row', dataset: { ids: [t.id, pp.id, pp.catalogId].filter(Boolean).join('|') },
         onclick: () => onPlay(i),
       },
-      h('div', { class: 'nx-num' }, h('span', { textContent: String(i + 1) }), h('i', { class: 'nx-eq' }, h('b'), h('b'), h('b')), icon('play')),
+      h('div', { class: 'nx-num' }, h('span', { textContent: String(num) }), h('i', { class: 'nx-eq' }, h('b'), h('b'), h('b')), icon('play')),
       h('div', { class: 'nx-track' },
-        showArt ? artBox(a.artwork, a.name, 48, 'nx-art--sm') : null,
+        showArt ? artBox(a.artwork, a.name, 48, 'nx-art--sm', i < 14) : null,
         h('div', { class: 'nx-track-text' },
-          h('div', { class: 'nx-track-name', textContent: a.name || '—' }),
-          h('div', { class: 'nx-track-artist', textContent: a.artistName || '' }))),
-      showAlbum ? h('div', { class: 'nx-track-album', textContent: a.albumName || '' }) : null,
+          h('div', { class: 'nx-track-name' },
+            h('span', { textContent: a.name || '—', title: a.name || '' }),
+            a.contentRating === 'explicit' ? h('b', { class: 'nx-explicit', textContent: 'E', title: 'Explicite' }) : null),
+          h('div', { class: 'nx-track-artist' }, a.artistName ? link(a.artistName, (e) => openArtistOf(t, e), `Voir ${a.artistName}`) : ''))),
+      showAlbum ? h('div', { class: 'nx-track-album' }, a.albumName ? link(a.albumName, () => openAlbumOf(t), `Voir l'album ${a.albumName}`) : '') : null,
       h('div', { class: 'nx-dur', textContent: fmtTime(a.durationInMillis) })));
     }
     rendered = tracks.length;
@@ -428,7 +488,7 @@ const VIEWS = {
       ? (a, b) => (a.attributes?.name || '').localeCompare(b.attributes?.name || '', 'fr', { sensitivity: 'base' })
       : (a, b) => time(b) - time(a));
     sub.textContent = plural(items.length, 'playlist');
-    grid.replaceChildren(...(sorted.length ? sorted.map((p) => card(toItem(p))) : [h('div', { class: 'nx-empty nx-empty--small', textContent: 'Aucune playlist pour le moment.' })]));
+    grid.replaceChildren(...(sorted.length ? sorted.map((p, i) => card(toItem(p), i < 12)) : [h('div', { class: 'nx-empty nx-empty--small', textContent: 'Aucune playlist pour le moment.' })]));
   },
 
   async recents(view, alive) {
@@ -438,7 +498,7 @@ const VIEWS = {
     const first = await api('/v1/me/recent/played', { limit: 10 }, 60 * 1000);
     const items = await paged(first, { limit: 10 }, 30);
     if (!alive()) return;
-    grid.replaceChildren(...(items.length ? items.map((r) => card(toItem(r))) : [h('div', { class: 'nx-empty nx-empty--small', textContent: 'Rien d\'écouté récemment.' })]));
+    grid.replaceChildren(...(items.length ? items.map((r, i) => card(toItem(r), i < 12)) : [h('div', { class: 'nx-empty nx-empty--small', textContent: 'Rien d\'écouté récemment.' })]));
   },
 
   async collection(view, alive) {
@@ -447,12 +507,14 @@ const VIEWS = {
     const artHolder = h('div', { class: 'nx-hero-art' }, artBox(seed.artwork, seed.name, 320, '', true));
     const title = h('h1', { textContent: seed.name || '' });
     const kicker = h('div', { class: 'nx-kicker', textContent: isAlbum ? 'Album' : 'Playlist' });
+    const byline = h('div', { class: 'nx-byline' });
     const desc = h('p', { class: 'nx-desc' });
     const meta = h('div', { class: 'nx-meta' });
+    const footnote = h('div', { class: 'nx-footnote' });
     const hero = h('section', { class: 'nx-hero' },
       h('div', { class: 'nx-hero-bg' }),
       artHolder,
-      h('div', { class: 'nx-hero-text' }, kicker, title, desc, meta,
+      h('div', { class: 'nx-hero-text' }, kicker, title, byline, desc, meta,
         h('div', { class: 'nx-actions' },
           h('button', { class: 'nx-btn nx-btn--primary', onclick: () => playFrom(0, false) }, icon('play'), 'Lecture'),
           h('button', { class: 'nx-btn', onclick: () => playFrom(undefined, true) }, icon('shuffle'), 'Aléatoire'))));
@@ -468,8 +530,8 @@ const VIEWS = {
       { [kind]: view.id, startWith: index },
       () => (tracks.length ? { songs: tracks.map((t) => t.id), startWith: index } : null),
     ], shuffle);
-    const list = trackList({ showArt: !isAlbum, showAlbum: !isAlbum, onPlay: (i) => playFrom(i, false) });
-    main.append(hero, list.el);
+    const list = trackList({ showArt: !isAlbum, showAlbum: !isAlbum, albumMode: isAlbum, onPlay: (i) => playFrom(i, false) });
+    main.append(hero, list.el, footnote);
 
     const { meta: m, tracks: all } = await loadCollection(view.type, view.id, (items) => {
       if (!alive()) return;
@@ -481,16 +543,51 @@ const VIEWS = {
     if (!all.length) list.empty(isAlbum ? 'Cet album est vide.' : 'Cette playlist est vide.');
 
     const a = m?.attributes || {};
-    if (a.name) title.textContent = a.name;
-    if (isAlbum) kicker.textContent = ['Album', a.artistName, a.releaseDate?.slice(0, 4)].filter(Boolean).join(' · ');
-    else kicker.textContent = ['Playlist', a.curatorName].filter(Boolean).join(' · ');
-    desc.textContent = stripTags(a.description?.short || a.description?.standard || a.editorialNotes?.short || '');
+    const name = a.name || seed.name || '';
     const total = all.reduce((s, t) => s + (t.attributes?.durationInMillis || 0), 0);
-    meta.textContent = all.length ? `${plural(all.length, 'titre')} · ${fmtTotal(total)}` : '';
+    const count = all.length ? `${plural(all.length, 'titre')} · ${fmtTotal(total)}` : '';
+
+    if (isAlbum) {
+      // Type, titre sans « - Single » / « - EP », artiste cliquable, année, genre, date, label.
+      const kind = a.isSingle || / - Single$/.test(name) ? 'Single' : / - EP$/.test(name) ? 'EP' : a.isCompilation ? 'Compilation' : 'Album';
+      kicker.textContent = kind;
+      title.textContent = name.replace(/ - (Single|EP)$/, '');
+      const artistIds = (m?.relationships?.artists?.data || []).filter((x) => x.id);
+      const openAlbumArtists = async (e) => {
+        const { clientX: x, clientY: y } = e;
+        try {
+          if (view.type === 'albums') {
+            const r = await api(`/v1/catalog/${sf()}/albums/${view.id}/artists`);
+            openArtists(r.data || artistIds, x, y);
+          } else if (all[0]) {
+            openArtists(await songRelation(all[0], 'artists'), x, y);
+          }
+        } catch { toast('Artiste introuvable'); }
+      };
+      byline.replaceChildren(
+        a.artistName ? link(a.artistName, openAlbumArtists, `Voir ${a.artistName}`) : '',
+        a.releaseDate ? h('span', { textContent: a.releaseDate.slice(0, 4) }) : null,
+        a.genreNames?.[0] ? h('span', { textContent: a.genreNames[0] }) : null);
+      meta.textContent = count;
+      footnote.replaceChildren(
+        a.releaseDate ? h('div', { textContent: `Sortie le ${fmtDate(a.releaseDate)}` }) : null,
+        a.recordLabel ? h('div', { textContent: a.recordLabel }) : null,
+        a.copyright ? h('div', { textContent: a.copyright }) : null);
+    } else {
+      title.textContent = name;
+      const isMine = view.type === 'library-playlists';
+      kicker.textContent = isMine ? 'Ta playlist' : 'Playlist';
+      const updated = a.lastModifiedDate ? `Mise à jour le ${fmtDate(a.lastModifiedDate)}` : '';
+      byline.replaceChildren(
+        a.curatorName ? h('span', { class: 'nx-byline-strong', textContent: a.curatorName }) : null,
+        updated ? h('span', { textContent: updated }) : null);
+      meta.textContent = count;
+    }
+    desc.textContent = stripTags(a.description?.short || a.description?.standard || a.editorialNotes?.short || '');
 
     const artwork = a.artwork || seed.artwork;
     if (artwork) {
-      if (!seed.artwork) artHolder.replaceChildren(artBox(artwork, a.name, 320, '', true));
+      if (!seed.artwork) artHolder.replaceChildren(artBox(artwork, name, 320, '', true));
       setHeroArt(artwork);
     } else {
       // Pas de pochette (playlist perso) : mosaïque des 4 premières pochettes différentes.
@@ -502,7 +599,7 @@ const VIEWS = {
         if (arts.length === 4) break;
       }
       if (arts.length >= 4) artHolder.replaceChildren(mosaic(arts, 320));
-      else if (arts.length) artHolder.replaceChildren(artBox(arts[0], a.name, 320, '', true));
+      else if (arts.length) artHolder.replaceChildren(artBox(arts[0], name, 320, '', true));
       if (arts.length) setHeroArt(arts[0]);
     }
   },
@@ -542,86 +639,223 @@ const VIEWS = {
     albums.replaceChildren(...(al.length ? al.map((x) => card(toItem(x))) : [h('div', { class: 'nx-empty nx-empty--small', textContent: 'Aucun album.' })]));
   },
 
+  // Page « tous les résultats » : filtres, meilleur résultat + titres, puis rangées qui défilent.
   async search(view, alive) {
     const term = view.term;
-    main.append(h('header', { class: 'nx-head' }, h('div', null,
-      h('div', { class: 'nx-kicker', textContent: 'Recherche' }),
-      h('h1', { textContent: `« ${term} »` }))));
+    const filter = view.filter || 'all';
+    const FILTERS = [['all', 'Tout'], ['songs', 'Titres'], ['artists', 'Artistes'], ['albums', 'Albums'], ['playlists', 'Playlists'], ['library', 'Ma bibliothèque']];
+    const body = h('div', { class: 'nx-search-body' }, h('div', { class: 'nx-tracks' }, skeletonRows(6)));
+    main.append(
+      h('header', { class: 'nx-head nx-head--search' }, h('div', null,
+        h('div', { class: 'nx-kicker', textContent: 'Recherche' }),
+        h('h1', { textContent: `« ${term} »` }))),
+      h('div', { class: 'nx-chips' }, FILTERS.map(([id, label]) => h('button', {
+        class: `nx-chip${id === filter ? ' on' : ''}`, textContent: label,
+        onclick: () => { if (id !== filter) go({ name: 'search', term, filter: id }, { replace: true }); },
+      }))),
+      body);
 
-    // Tes playlists : filtrage instantané en local.
-    if (mk.isAuthorized) {
-      const mine = (libraryPlaylistsCache || []).filter((p) => norm(p.attributes?.name).includes(norm(term))).slice(0, 12);
-      if (mine.length) main.append(section('Tes playlists', h('div', { class: 'nx-grid' }, mine.map((p) => card(toItem(p))))));
-    }
-
-    const songsHolder = h('div', null, skeletonRows(5));
-    const artistsHolder = h('div', { class: 'nx-grid nx-grid--small' });
-    const albumsHolder = h('div', { class: 'nx-grid' });
-    const playlistsHolder = h('div', { class: 'nx-grid' });
-    const libHolder = h('div');
-    const secSongs = section('Titres', songsHolder);
-    const secArtists = section('Artistes', artistsHolder);
-    const secAlbums = section('Albums', albumsHolder);
-    const secPlaylists = section('Playlists', playlistsHolder);
-    const secLib = section('Dans ta bibliothèque', libHolder);
-    main.append(secSongs, secArtists, secAlbums, secPlaylists, secLib);
-    for (const s of [secArtists, secAlbums, secPlaylists, secLib]) s.hidden = true;
-
+    const mine = mk.isAuthorized ? (libraryPlaylistsCache || []).filter((p) => norm(p.attributes?.name).includes(norm(term))) : [];
+    const single = !['all', 'library'].includes(filter);
     const [cat, lib] = await Promise.allSettled([
-      api(`/v1/catalog/${sf()}/search`, { term, types: 'songs,albums,artists,playlists', limit: 12 }),
-      mk.isAuthorized ? api('/v1/me/library/search', { term, types: 'library-songs', limit: 10 }) : Promise.resolve(null),
+      filter === 'library' ? Promise.resolve(null)
+        : api(`/v1/catalog/${sf()}/search`, { term, types: single ? filter : 'songs,albums,artists,playlists', limit: single ? 25 : 10, with: 'topResults' }),
+      mk.isAuthorized && (filter === 'all' || filter === 'library')
+        ? api('/v1/me/library/search', { term, types: 'library-songs,library-albums', limit: filter === 'library' ? 25 : 8 })
+        : Promise.resolve(null),
     ]);
     if (!alive()) return;
-
-    const res = cat.status === 'fulfilled' ? cat.value?.results || {} : {};
-    const songs = res.songs?.data || [];
-    if (songs.length) {
-      const tl = trackList({ showArt: true, showAlbum: true, onPlay: (i) => playWith([{ songs: songs.map((s) => s.id), startWith: i }]) });
-      tl.append(songs);
-      songsHolder.replaceChildren(tl.el);
-    } else {
-      secSongs.hidden = true;
-    }
-    const fill = (sec, holder, list) => {
-      if (!list.length) return;
-      holder.replaceChildren(...list.map((x) => card(toItem(x))));
-      sec.hidden = false;
-    };
-    fill(secArtists, artistsHolder, res.artists?.data || []);
-    fill(secAlbums, albumsHolder, res.albums?.data || []);
-    fill(secPlaylists, playlistsHolder, res.playlists?.data || []);
-
-    const libSongs = lib.status === 'fulfilled' ? lib.value?.results?.['library-songs']?.data || [] : [];
-    if (libSongs.length) {
-      const tl = trackList({ showArt: true, showAlbum: true, onPlay: (i) => playWith([{ songs: libSongs.map((s) => s.id), startWith: i }]) });
-      tl.append(libSongs);
-      libHolder.replaceChildren(tl.el);
-      secLib.hidden = false;
-    }
     if (cat.status === 'rejected') diag('search', { error: String(cat.reason?.message || cat.reason) });
-    if (!songs.length && !res.artists?.data?.length && !res.albums?.data?.length && !res.playlists?.data?.length && !libSongs.length) {
-      main.append(h('div', { class: 'nx-empty nx-empty--small', textContent: 'Aucun résultat.' }));
+    const res = cat.status === 'fulfilled' ? cat.value?.results || {} : {};
+    const lres = lib.status === 'fulfilled' ? lib.value?.results || {} : {};
+    const songs = res.songs?.data || [];
+
+    const songList = (list) => {
+      const tl = trackList({ onPlay: (i) => playWith([{ songs: list.map((s) => s.id), startWith: i }]) });
+      tl.append(list);
+      return tl.el;
+    };
+    const shelf = (list) => h('div', { class: 'nx-shelf' }, list.map((x, i) => card(toItem(x), i < 8)));
+    const grid = (list) => h('div', { class: 'nx-grid' }, list.map((x, i) => card(toItem(x), i < 12)));
+    const out = [];
+
+    if (filter === 'all') {
+      const top = res.topResults?.data?.[0] || res.artists?.data?.[0] || res.albums?.data?.[0] || songs[0];
+      if (top || songs.length) {
+        out.push(h('div', { class: 'nx-search-top' },
+          top ? h('section', { class: 'nx-section' }, h('h2', { textContent: 'Meilleur résultat' }), topCard(top)) : null,
+          songs.length ? h('section', { class: 'nx-section' }, h('h2', { textContent: 'Titres' }), songList(songs.slice(0, 5))) : null));
+      }
+      if (mine.length) out.push(section('Tes playlists', shelf(mine)));
+      for (const [key, label] of [['artists', 'Artistes'], ['albums', 'Albums'], ['playlists', 'Playlists']]) {
+        const list = res[key]?.data || [];
+        if (list.length) out.push(section(label, shelf(list)));
+      }
+      const libSongs = lres['library-songs']?.data || [];
+      if (libSongs.length) out.push(section('Dans ta bibliothèque', songList(libSongs)));
+    } else if (filter === 'library') {
+      if (mine.length) out.push(section('Playlists', grid(mine)));
+      const albums = lres['library-albums']?.data || [];
+      if (albums.length) out.push(section('Albums', grid(albums)));
+      const libSongs = lres['library-songs']?.data || [];
+      if (libSongs.length) out.push(section('Titres', songList(libSongs)));
+    } else if (filter === 'songs') {
+      if (songs.length) out.push(songList(songs));
+    } else {
+      const list = res[filter]?.data || [];
+      if (list.length) out.push(grid(list));
     }
+    body.replaceChildren(...(out.length ? out : [h('div', { class: 'nx-empty nx-empty--small', textContent: 'Aucun résultat.' })]));
   },
 };
 
-// ------------------------------------------------------------------ recherche (pendant la frappe)
-let searchTimer = null;
+const KIND = { artists: 'Artiste', albums: 'Album', playlists: 'Playlist', songs: 'Titre', stations: 'Station', 'library-songs': 'Titre', 'library-albums': 'Album', 'library-playlists': 'Ta playlist' };
+
+const topCard = (r) => {
+  const it = toItem(r);
+  return h('div', { class: `nx-top-card${it.round ? ' nx-top-card--round' : ''}`, tabIndex: 0, onclick: () => open(it) },
+    artBox(it.artwork, it.name, 128, 'nx-top-art', true),
+    h('div', { class: 'nx-top-name', textContent: it.name, title: it.name }),
+    h('div', { class: 'nx-top-sub' }, h('b', { class: 'nx-pill', textContent: KIND[r.type] || '' }), it.sub ? h('span', { textContent: it.sub }) : null),
+    h('button', { class: 'nx-card-play', title: 'Lecture', onclick: (e) => { e.stopPropagation(); playItem(it); } }, icon('play')));
+};
+
+// ------------------------------------------------------------------ recherche rapide (panneau sous la barre)
+// Les résultats s'affichent par-dessus, sans quitter la page en cours. ↑ ↓ pour choisir, Entrée pour ouvrir.
+const pop = h('div', { id: 'nx-pop' });
+let popTimer = null;
+let popToken = 0;
+let popItems = [];
+let popIndex = -1;
+
+const popIsOpen = () => pop.classList.contains('on');
+const placePop = () => {
+  const r = searchBox.getBoundingClientRect();
+  const width = Math.max(r.width, 460);
+  pop.style.width = `${width}px`;
+  pop.style.left = `${Math.max(8, Math.min(r.left, innerWidth - width - 8))}px`;
+  pop.style.top = `${r.bottom + 8}px`;
+  pop.style.maxHeight = `${Math.max(220, innerHeight - r.bottom - 130)}px`; // s'arrête au-dessus de la barre de lecture
+};
+const openPop = () => { placePop(); pop.classList.add('on'); };
+const closePop = () => { pop.classList.remove('on'); popIndex = -1; };
+addEventListener('resize', () => { if (popIsOpen()) placePop(); });
+
+const showAllResults = () => {
+  const term = searchInput.value.trim();
+  if (!term) return;
+  closePop();
+  searchInput.blur();
+  go({ name: 'search', term, filter: 'all' }, { replace: current?.name === 'search' });
+};
+
+const setPopIndex = (i) => {
+  popIndex = i;
+  popItems.forEach((el, k) => el.classList.toggle('on', k === i));
+  popItems[i]?.scrollIntoView({ block: 'nearest' });
+};
+
+const popEntry = (r) => {
+  const it = toItem(r);
+  const isSong = r.type === 'songs' || r.type === 'library-songs';
+  const activate = () => {
+    closePop();
+    searchInput.blur();
+    open(it);
+    if (isSong) toast(`Lecture : ${it.name}`);
+  };
+  const el = h('div', {
+    class: 'nx-pop-item',
+    onmousedown: (e) => e.preventDefault(), // garde le focus dans la barre de recherche
+    onclick: activate,
+    onmouseenter: () => setPopIndex(popItems.indexOf(el)),
+  },
+  h('div', { class: `nx-pop-art${it.round ? ' round' : ''}` }, artBox(it.artwork, it.name, 48, '', true)),
+  h('div', { class: 'nx-pop-text' },
+    h('div', { class: 'nx-pop-name', textContent: it.name }),
+    h('div', { class: 'nx-pop-sub', textContent: [KIND[r.type], it.sub].filter(Boolean).join(' · ') })),
+  isSong ? h('span', { class: 'nx-pop-hint', title: 'Lecture' }, icon('play')) : null);
+  el.activate = activate;
+  return el;
+};
+
+const renderPop = (term, res, mine) => {
+  const top = res.topResults?.data?.slice(0, 2) || [];
+  const fresh = (list) => list.filter((x) => !top.some((t) => t.id === x.id));
+  const groups = [
+    ['Tes playlists', mine.slice(0, 3)],
+    ['Meilleurs résultats', top],
+    ['Titres', fresh(res.songs?.data || []).slice(0, 4)],
+    ['Artistes', fresh(res.artists?.data || []).slice(0, 3)],
+    ['Albums', fresh(res.albums?.data || []).slice(0, 3)],
+    ['Playlists', fresh(res.playlists?.data || []).slice(0, 2)],
+  ].filter(([, list]) => list.length);
+  popItems = [];
+  const kids = [];
+  for (const [label, list] of groups) {
+    kids.push(h('div', { class: 'nx-pop-title', textContent: label }));
+    for (const r of list) {
+      const el = popEntry(r);
+      popItems.push(el);
+      kids.push(el);
+    }
+  }
+  if (!groups.length) kids.push(h('div', { class: 'nx-pop-empty', textContent: 'Aucun résultat' }));
+  kids.push(h('button', { class: 'nx-pop-all', onmousedown: (e) => e.preventDefault(), onclick: showAllResults },
+    icon('search'), `Afficher tous les résultats pour « ${term} »`));
+  pop.replaceChildren(...kids);
+  popIndex = -1;
+};
+
+const runPop = async () => {
+  const term = searchInput.value.trim();
+  if (term.length < 2 || !mk) { closePop(); return; }
+  const my = ++popToken;
+  const mine = mk.isAuthorized ? (libraryPlaylistsCache || []).filter((p) => norm(p.attributes?.name).includes(norm(term))) : [];
+  if (!popIsOpen()) {
+    pop.replaceChildren(h('div', { class: 'nx-pop-empty', textContent: 'Recherche…' }));
+    openPop();
+  }
+  try {
+    const res = (await api(`/v1/catalog/${sf()}/search`, { term, types: 'songs,albums,artists,playlists', limit: 6, with: 'topResults' }, 60 * 1000)).results || {};
+    if (my !== popToken || document.activeElement !== searchInput) return;
+    renderPop(term, res, mine);
+    openPop();
+  } catch (e) {
+    if (my !== popToken) return;
+    renderPop(term, {}, mine);
+    diag('search', { error: String(e?.message || e) });
+  }
+};
+
 searchInput.addEventListener('input', () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    const term = searchInput.value.trim();
-    if (term.length >= 2) go({ name: 'search', term }, { replace: current?.name === 'search' });
-    else if (!term && current?.name === 'search') back();
-  }, 250);
+  clearTimeout(popTimer);
+  popTimer = setTimeout(runPop, 160);
+});
+searchInput.addEventListener('focus', () => {
+  if (searchInput.value.trim().length >= 2 && pop.childElementCount) openPop();
 });
 searchInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
+  if (e.key === 'ArrowDown' && popItems.length) {
+    e.preventDefault();
+    if (!popIsOpen()) openPop();
+    setPopIndex((popIndex + 1) % popItems.length);
+  } else if (e.key === 'ArrowUp' && popItems.length) {
+    e.preventDefault();
+    setPopIndex(popIndex <= 0 ? popItems.length - 1 : popIndex - 1);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (popIsOpen() && popIndex >= 0) popItems[popIndex].activate();
+    else showAllResults();
+  } else if (e.key === 'Escape') {
     e.stopPropagation();
-    if (searchInput.value) { searchInput.value = ''; if (current?.name === 'search') back(); }
-    searchInput.blur();
+    if (popIsOpen()) closePop();
+    else { searchInput.value = ''; searchInput.blur(); }
   }
 });
+document.addEventListener('mousedown', (e) => {
+  if (popIsOpen() && !pop.contains(e.target) && !searchBox.contains(e.target)) closePop();
+}, true);
 
 // ------------------------------------------------------------------ clavier et souris
 const typing = (e) => {
@@ -656,6 +890,7 @@ window.addEventListener('mouseup', (e) => {
 // ------------------------------------------------------------------ démarrage
 const mount = () => {
   if (!document.body) { requestAnimationFrame(mount); return; }
+  app.append(pop, picker);
   document.body.append(app, appleReturn);
 };
 mount();

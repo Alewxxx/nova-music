@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Nova — aperçu hors ligne</title>
+  <!-- Aperçu de l'interface Nova sans Apple Music : vrais fichiers du plugin, fausses données (mock.js).
+       Lancer depuis la racine du projet : python -m http.server 5178  puis http://localhost:5178/tools/preview/ -->
+  <link rel="stylesheet" href="../../plugins/nova/style.css">
+  <style>
+    body { margin: 0; background: #0b0b0e; }
+    /* Fausse barre de lecture d'Apple, pour juger de l'ensemble */
+    .player-bar { position: fixed; left: 0; right: 0; bottom: 18px; z-index: 10000; display: flex; justify-content: center; }
+    .player-bar .chrome-player { width: min(800px, calc(100vw - 48px)); height: 56px; border-radius: 999px; background: #2d2d2de0; border: 1px solid #ffffff14; }
+  </style>
+</head>
+<body>
+  <div class="app-container"><div class="player-bar"><div class="wrapper"><div class="chrome-player"></div></div></div></div>
+  <script src="mock.js"></script>
+  <script>
+    fetch('../../plugins/nova/renderer.js')
+      .then((r) => r.text())
+      .then((code) => new Function('launcher', code)(window.mockLauncher))
+      .catch((e) => document.body.append(String(e)));
+  </script>
+</body>
+</html>
