@@ -23,7 +23,7 @@ Nova affiche le vrai lecteur Apple Music (music.apple.com) dans une appli Window
 Il faut Windows 10 ou 11 et le [SDK .NET 10](https://dotnet.microsoft.com/download), gratuit. Le moteur WebView2 est déjà présent sur Windows 11.
 
 ```powershell
-git clone https://github.com/<ton-compte>/nova-music.git
+git clone https://github.com/Alewxxx/nova-music.git
 cd nova-music
 dotnet run -c Release
 ```
