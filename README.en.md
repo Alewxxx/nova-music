@@ -11,6 +11,7 @@ Nova runs the real Apple Music web player (music.apple.com) inside a Windows app
 ## Features
 
 - 🖼️ **A brand-new interface**: your playlists (recent or A–Z), recently played, instant search in a dropdown that keeps your current page, detailed playlist, album and artist pages (albums, singles & EPs, appears on…) with clickable artists, artwork glow, animated transitions. Apple's playback bar is kept. F7 switches to Apple's interface.
+- 🖱️ **Full right-click menu**: play next, queue, library, playlists, favorites, credits, go to artist or album, copy link.
 - 🌍 **French and English**: menu ⋯ → View → Langue / Language (follows Windows by default).
 - 🪟 **A modern window**: no Windows title bar. Nova's top bar moves the window (double-click to maximize), with window buttons and a dark ⋯ menu.
 - 🎧 **Discord Rich Presence**, on by default: "Listening to…" with the title, artist, artwork, progress bar and a "Listen on Apple Music" button.

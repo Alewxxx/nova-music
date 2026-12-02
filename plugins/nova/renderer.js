@@ -40,6 +40,13 @@ const STR = {
     inLibrary: 'Dans ta bibliothèque', noResults: 'Aucun résultat.', noResultsShort: 'Aucun résultat',
     showAll: (s) => `Afficher tous les résultats pour « ${s} »`, searching: 'Recherche…', nowPlaying: (s) => `Lecture : ${s}`,
     kArtist: 'Artiste', kAlbum: 'Album', kPlaylist: 'Playlist', kSong: 'Titre', kStation: 'Station', kYourPlaylist: 'Ta playlist',
+    mPlay: 'Lecture', mShuffle: 'Aléatoire', mPlayNext: 'Lire ensuite', mPlayLater: 'Lire plus tard',
+    mAddLibrary: 'Ajouter à la bibliothèque', mAddPlaylist: 'Ajouter à une playlist', mFav: 'Ajouter aux favoris',
+    mUnfav: 'Retirer des favoris', mCredits: 'Crédits', mGoArtist: "Aller à l'artiste", mGoAlbum: "Aller à l'album",
+    mCopyLink: 'Copier le lien', mBack: '← Retour', mNoPlaylist: 'Aucune playlist modifiable',
+    qNext: 'Sera lu ensuite', qLater: 'Ajouté à la file d\'attente', addedLibrary: 'Ajouté à ta bibliothèque',
+    addedTo: (n) => `Ajouté à « ${n} »`, favOn: 'Ajouté aux favoris', favOff: 'Retiré des favoris',
+    linkCopied: 'Lien copié', actionFailed: 'Action impossible', creditsEmpty: 'Pas de crédits pour ce titre.',
   },
   en: {
     searchPh: 'Search songs, artists, playlists…',
@@ -70,6 +77,13 @@ const STR = {
     inLibrary: 'In your library', noResults: 'No results.', noResultsShort: 'No results',
     showAll: (s) => `Show all results for “${s}”`, searching: 'Searching…', nowPlaying: (s) => `Playing: ${s}`,
     kArtist: 'Artist', kAlbum: 'Album', kPlaylist: 'Playlist', kSong: 'Song', kStation: 'Station', kYourPlaylist: 'Your playlist',
+    mPlay: 'Play', mShuffle: 'Shuffle', mPlayNext: 'Play next', mPlayLater: 'Play later',
+    mAddLibrary: 'Add to library', mAddPlaylist: 'Add to playlist', mFav: 'Favorite',
+    mUnfav: 'Remove from favorites', mCredits: 'Credits', mGoArtist: 'Go to artist', mGoAlbum: 'Go to album',
+    mCopyLink: 'Copy link', mBack: '← Back', mNoPlaylist: 'No editable playlist',
+    qNext: 'Playing next', qLater: 'Added to queue', addedLibrary: 'Added to your library',
+    addedTo: (n) => `Added to “${n}”`, favOn: 'Added to favorites', favOff: 'Removed from favorites',
+    linkCopied: 'Link copied', actionFailed: "Couldn't do that", creditsEmpty: 'No credits for this song.',
   },
 };
 let LANG = typeof launcher.lang === 'function' ? launcher.lang() : 'fr';
@@ -451,17 +465,18 @@ const toItem = (r, ctx) => {
   if (r.type.includes('playlist')) sub = a.curatorName || (r.type === 'library-playlists' ? t('yourPlaylist') : t('playlist'));
   else if (r.type.includes('album')) {
     sub = (ctx === 'release' ? [releaseKind(a), year] : [a.artistName, year]).filter(Boolean).join(' · ');
-    return { type: r.type, id: r.id, name: cleanName(a.name) || '—', sub, artwork: a.artwork, round: false };
+    return { type: r.type, id: r.id, name: cleanName(a.name) || '—', sub, artwork: a.artwork, round: false, url: a.url, raw: r };
   }
   else if (r.type === 'stations') sub = t('station');
   else if (isArtist) sub = a.genreNames?.[0] || t('artist');
   else sub = a.artistName || '';
-  return { type: r.type, id: r.id, name: a.name || '—', sub, artwork: a.artwork, round: isArtist };
+  return { type: r.type, id: r.id, name: a.name || '—', sub, artwork: a.artwork, round: isArtist, url: a.url, raw: r };
 };
 
 const card = (it, eager = false) => h('div', {
   class: `nx-card${it.round ? ' nx-card--round' : ''}`, tabIndex: 0,
   onclick: () => open(it),
+  oncontextmenu: (e) => openMenu(e, itemMenu(it)),
   onkeydown: (e) => { if (e.key === 'Enter') open(it); },
 },
 h('div', { class: 'nx-card-art' },
@@ -531,6 +546,184 @@ const link = (text, onClick, title) => h('span', {
   onclick: (e) => { e.stopPropagation(); onClick(e); },
 });
 
+// ------------------------------------------------------------------ menu clic droit
+// Entrées : { label, run(pos), disabled, sub() → entrées, init(el) } ou '-' (séparateur).
+const menuEl = h('div', { id: 'nx-menu', role: 'menu' });
+let menuPos = { clientX: 0, clientY: 0 };
+const menuIsOpen = () => menuEl.classList.contains('on');
+const closeMenu = () => menuEl.classList.remove('on');
+const renderMenu = (entries) => {
+  menuEl.replaceChildren(...entries.map((en) => {
+    if (en === '-') return h('div', { class: 'nx-menu-sep' });
+    const btn = h('button', {
+      class: `nx-menu-item${en.sub ? ' has-sub' : ''}`, disabled: !!en.disabled, role: 'menuitem',
+      onclick: (e) => {
+        e.stopPropagation();
+        if (en.sub) { renderMenu(en.sub()); placeMenu(); return; }
+        closeMenu();
+        en.run?.(menuPos);
+      },
+    }, h('span', { textContent: en.label }));
+    en.init?.(btn);
+    return btn;
+  }));
+};
+const placeMenu = () => {
+  const r = menuEl.getBoundingClientRect();
+  menuEl.style.left = `${Math.max(8, Math.min(menuPos.clientX, innerWidth - r.width - 8))}px`;
+  menuEl.style.top = `${Math.max(8, Math.min(menuPos.clientY, innerHeight - r.height - 8))}px`;
+};
+const openMenu = (e, entries) => {
+  e.preventDefault();
+  e.stopPropagation();
+  closePicker();
+  menuPos = { clientX: e.clientX, clientY: e.clientY };
+  renderMenu(entries);
+  menuEl.classList.add('on');
+  placeMenu();
+};
+document.addEventListener('mousedown', (e) => { if (menuIsOpen() && !menuEl.contains(e.target)) closeMenu(); }, true);
+addEventListener('blur', closeMenu);
+
+// Écritures dans le compte (bibliothèque, playlists, favoris) : requêtes POST / PUT / DELETE de l'API Apple.
+const apiSend = (path, method, body, params = {}) => mk.api.music(path, params, {
+  fetchOptions: { method, ...(body ? { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } } : {}) },
+});
+const attempt = async (fn, okText) => {
+  try { await fn(); if (okText) toast(okText); return true; } catch (err) {
+    toast(t('actionFailed'));
+    diag('action', { error: String(err?.message || err?.errorCode || err) });
+    return false;
+  }
+};
+const queueAdd = (where, opts) => attempt(() => (where === 'next' ? mk.playNext(opts) : mk.playLater(opts)), where === 'next' ? t('qNext') : t('qLater'));
+const addToLibrary = (kind, id) => attempt(() => apiSend('/v1/me/library', 'POST', null, { [`ids[${kind}]`]: id }), t('addedLibrary'));
+const copyText = (text) => attempt(() => navigator.clipboard.writeText(text), t('linkCopied'));
+const forget = (needle) => { for (const k of [...cache.keys()]) if (k.includes(needle)) cache.delete(k); };
+
+// Lien public d'un titre (les titres de la bibliothèque passent par leur équivalent du catalogue).
+const songUrl = async (tr) => {
+  if (tr.attributes?.url) return tr.attributes.url;
+  const cid = catalogSongId(tr);
+  if (!cid) return null;
+  return (await api(`/v1/catalog/${sf()}/songs/${cid}`)).data?.[0]?.attributes?.url || null;
+};
+
+const playlistSubmenu = (tr) => () => {
+  const editable = (libraryPlaylistsCache || []).filter((p) => p.attributes?.canEdit !== false);
+  const back = { label: t('mBack'), sub: () => songMenu(tr) };
+  if (!editable.length) return [back, '-', { label: t('mNoPlaylist'), disabled: true }];
+  return [back, '-', ...editable.slice(0, 40).map((p) => ({
+    label: p.attributes?.name || '—',
+    run: () => attempt(async () => {
+      await apiSend(`/v1/me/library/playlists/${p.id}/tracks`, 'POST', { data: [{ id: tr.id, type: tr.type === 'library-songs' ? 'library-songs' : 'songs' }] });
+      forget(p.id);
+    }, t('addedTo', p.attributes?.name || '')),
+  }))];
+};
+
+// Favori (« étoile » d'Apple Music) : lu à l'ouverture du menu, puis basculé.
+const favEntry = (cid) => {
+  let loved = false;
+  return {
+    label: t('mFav'),
+    disabled: !cid,
+    init: (btn) => {
+      if (!cid) return;
+      mk.api.music(`/v1/me/ratings/songs/${cid}`)
+        .then((r) => {
+          loved = r.data?.data?.[0]?.attributes?.value === 1;
+          if (loved) btn.firstChild.textContent = t('mUnfav');
+        })
+        .catch(() => { /* 404 : pas encore favori */ });
+    },
+    run: () => attempt(
+      () => (loved
+        ? apiSend(`/v1/me/ratings/songs/${cid}`, 'DELETE')
+        : apiSend(`/v1/me/ratings/songs/${cid}`, 'PUT', { type: 'rating', attributes: { value: 1 } })),
+      loved ? t('favOff') : t('favOn')),
+  };
+};
+
+const songMenu = (tr) => {
+  const cid = catalogSongId(tr);
+  const desc = { song: tr.id };
+  return [
+    { label: t('mPlay'), run: () => playWith([desc]) },
+    { label: t('mPlayNext'), run: () => queueAdd('next', desc) },
+    { label: t('mPlayLater'), run: () => queueAdd('later', desc) },
+    '-',
+    { label: t('mAddLibrary'), disabled: !cid || tr.type === 'library-songs' || !mk.isAuthorized, run: () => addToLibrary('songs', cid) },
+    { label: t('mAddPlaylist'), disabled: !mk.isAuthorized, sub: playlistSubmenu(tr) },
+    mk.isAuthorized ? favEntry(cid) : { label: t('mFav'), disabled: true },
+    '-',
+    { label: t('mCredits'), disabled: !cid, run: () => showCredits(tr) },
+    { label: t('mGoArtist'), run: (pos) => openArtistOf(tr, pos) },
+    { label: t('mGoAlbum'), run: () => openAlbumOf(tr) },
+    '-',
+    { label: t('mCopyLink'), run: async () => { const url = await songUrl(tr).catch(() => null); if (url) copyText(url); else toast(t('actionFailed')); } },
+  ];
+};
+
+// Menu d'une carte (album, playlist, artiste, station).
+const itemMenu = (it) => {
+  const ty = it.type;
+  if (ty === 'songs' || ty === 'library-songs') return songMenu(it.raw || { id: it.id, type: ty, attributes: {} });
+  const copy = it.url ? [{ label: t('mCopyLink'), run: () => copyText(it.url) }] : [];
+  if (ty === 'artists') {
+    return [
+      { label: t('mPlay'), run: () => playItem(it) },
+      { label: t('mShuffle'), run: () => playItem(it, true) },
+      ...(copy.length ? ['-', ...copy] : []),
+    ];
+  }
+  if (ty === 'stations') return [{ label: t('mPlay'), run: () => playItem(it) }, ...(copy.length ? ['-', ...copy] : [])];
+  const kind = ty.includes('album') ? 'album' : 'playlist';
+  const isCatalog = ty === 'albums' || ty === 'playlists';
+  return [
+    { label: t('mPlay'), run: () => playItem(it) },
+    { label: t('mShuffle'), run: () => playItem(it, true) },
+    { label: t('mPlayNext'), run: () => queueAdd('next', { [kind]: it.id }) },
+    { label: t('mPlayLater'), run: () => queueAdd('later', { [kind]: it.id }) },
+    '-',
+    { label: t('mAddLibrary'), disabled: !isCatalog || !mk.isAuthorized, run: () => addToLibrary(ty, it.id) },
+    ...(ty === 'albums' ? [{
+      label: t('mGoArtist'),
+      run: async (pos) => {
+        try { openArtists((await api(`/v1/catalog/${sf()}/albums/${it.id}/artists`)).data || [], pos.clientX, pos.clientY); }
+        catch { toast(t('artistNotFound')); }
+      },
+    }] : []),
+    ...(copy.length ? ['-', ...copy] : []),
+  ];
+};
+
+// ------------------------------------------------------------------ crédits d'un titre
+const creditsEl = h('div', { id: 'nx-credits', onclick: (e) => { if (e.target === creditsEl) closeCredits(); } });
+const closeCredits = () => creditsEl.classList.remove('on');
+const showCredits = async (tr) => {
+  const a = tr.attributes || {};
+  const body = h('div', { class: 'nx-credits-body' }, h('div', { class: 'nx-tracks' }, skeletonRows(4)));
+  creditsEl.replaceChildren(h('div', { class: 'nx-credits-card' },
+    h('button', { class: 'nx-credits-close', title: t('close'), onclick: closeCredits }, icon('close')),
+    h('div', { class: 'nx-kicker', textContent: t('mCredits') }),
+    h('h2', { textContent: a.name || '' }),
+    h('div', { class: 'nx-credits-sub', textContent: [a.artistName, a.albumName].filter(Boolean).join(' · ') }),
+    body));
+  creditsEl.classList.add('on');
+  try {
+    const cats = (await api(`/v1/catalog/${sf()}/songs/${catalogSongId(tr)}/credits`)).data || [];
+    const blocks = cats.map((c) => h('section', { class: 'nx-credits-cat' },
+      h('h3', { textContent: c.attributes?.title || '' }),
+      (c.relationships?.['credit-artists']?.data || []).map((p) => h('div', { class: 'nx-credit' },
+        h('div', { class: 'nx-credit-name', textContent: p.attributes?.name || '—' }),
+        h('div', { class: 'nx-credit-roles', textContent: (p.attributes?.roleNames || []).join(', ') })))));
+    body.replaceChildren(...(blocks.length ? blocks : [h('p', { class: 'nx-sub', textContent: t('creditsEmpty') })]));
+  } catch {
+    body.replaceChildren(h('p', { class: 'nx-sub', textContent: t('creditsEmpty') }));
+  }
+};
+
 // Liste de morceaux rendue au fil de l'eau ; onPlay(index) lance la lecture à partir de ce morceau.
 // albumMode : numéros de piste de l'album, pas de pochette ni de colonne album.
 const trackList = ({ showArt = true, showAlbum = true, albumMode = false, onPlay }) => {
@@ -551,6 +744,7 @@ const trackList = ({ showArt = true, showAlbum = true, albumMode = false, onPlay
       frag.append(h('div', {
         class: 'nx-row', dataset: { ids: [tr.id, pp.id, pp.catalogId].filter(Boolean).join('|') },
         onclick: () => onPlay(i),
+        oncontextmenu: (e) => openMenu(e, songMenu(tr)),
       },
       h('div', { class: 'nx-num' }, h('span', { textContent: String(num) }), h('i', { class: 'nx-eq' }, h('b'), h('b'), h('b')), icon('play')),
       h('div', { class: 'nx-track' },
@@ -875,7 +1069,10 @@ const topCard = (r, ctx) => {
   const a = r.attributes || {};
   const pill = r.type.includes('album') ? releaseKind(a) : kindLabel(r.type);
   const sub = ctx === 'release' && a.releaseDate ? t('releasedOn', fmtDate(a.releaseDate)) : it.sub;
-  return h('div', { class: `nx-top-card${it.round ? ' nx-top-card--round' : ''}`, tabIndex: 0, onclick: () => open(it) },
+  return h('div', {
+    class: `nx-top-card${it.round ? ' nx-top-card--round' : ''}`, tabIndex: 0,
+    onclick: () => open(it), oncontextmenu: (e) => openMenu(e, itemMenu(it)),
+  },
     artBox(it.artwork, it.name, 128, 'nx-top-art', true),
     h('div', { class: 'nx-top-name', textContent: it.name, title: it.name }),
     h('div', { class: 'nx-top-sub' }, h('b', { class: 'nx-pill', textContent: pill }), sub ? h('span', { textContent: sub }) : null),
@@ -930,6 +1127,7 @@ const popEntry = (r) => {
     class: 'nx-pop-item',
     onmousedown: (e) => e.preventDefault(), // garde le focus dans la barre de recherche
     onclick: activate,
+    oncontextmenu: (e) => openMenu(e, itemMenu(it)),
     onmouseenter: () => setPopIndex(popItems.indexOf(el)),
   },
   h('div', { class: `nx-pop-art${it.round ? ' round' : ''}` }, artBox(it.artwork, it.name, 48, '', true)),
@@ -1039,7 +1237,16 @@ window.addEventListener('keydown', (e) => {
     setActive(!document.documentElement.classList.contains('nx-on'));
     return;
   }
-  if (!document.documentElement.classList.contains('nx-on') || typing(e)) return;
+  if (!document.documentElement.classList.contains('nx-on')) return;
+  // Échap ferme d'abord le menu clic droit ou les crédits.
+  if (e.key === 'Escape' && (menuIsOpen() || creditsEl.classList.contains('on'))) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    closeMenu();
+    closeCredits();
+    return;
+  }
+  if (typing(e)) return;
   if ((e.ctrlKey && e.key.toLowerCase() === 'k') || e.key === '/') {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -1061,8 +1268,10 @@ window.addEventListener('mouseup', (e) => {
 // ------------------------------------------------------------------ démarrage
 const mount = () => {
   if (!document.body) { requestAnimationFrame(mount); return; }
-  app.append(pop, picker);
+  app.append(pop, picker, menuEl, creditsEl);
   document.body.append(app, appleReturn);
+  // Pas de menu du navigateur (Retour, Recharger…) dans Nova, sauf dans les champs de texte.
+  app.addEventListener('contextmenu', (e) => { if (!typing(e)) e.preventDefault(); });
 };
 mount();
 

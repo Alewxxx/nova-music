@@ -11,6 +11,7 @@ Nova affiche le vrai lecteur Apple Music (music.apple.com) dans une appli Window
 ## Fonctionnalités
 
 - 🖼️ **Une interface entièrement nouvelle** : tes playlists (tri récent ou A-Z), écoutés récemment, recherche instantanée dans un panneau (sans quitter la page en cours), pages playlist, album et artiste détaillées avec artistes cliquables, lueur tirée de la pochette, transitions animées. La barre de lecture d'Apple est conservée. F7 bascule vers l'interface d'Apple.
+- 🖱️ **Clic droit complet** : lire ensuite, file d'attente, bibliothèque, playlists, favoris, crédits, aller à l'artiste ou à l'album, copier le lien.
 - 🌍 **Français et anglais** : menu ⋯ → Affichage → Langue / Language (suit Windows par défaut).
 - 🪟 **Une fenêtre moderne** : sans barre de titre Windows. La barre du haut de Nova sert à déplacer la fenêtre (double-clic pour agrandir), avec les boutons de fenêtre et un menu sombre ⋯.
 - 🎧 **Discord Rich Presence**, activée par défaut : « Écoute… » avec le titre, l'artiste, la pochette, une barre de progression et un bouton « Écouter sur Apple Music ».

@@ -1,5 +1,17 @@
 # Historique des versions
 
+## v0.5.0 — 2 décembre 2026
+
+**Menu clic droit**, comme dans Apple Music :
+- Sur un titre : Lecture, Lire ensuite, Lire plus tard, Ajouter à la bibliothèque, Ajouter à une playlist (liste de tes playlists), Ajouter aux favoris / Retirer des favoris, Crédits, Aller à l'artiste, Aller à l'album, Copier le lien.
+- Sur un album ou une playlist : Lecture, Aléatoire, Lire ensuite, Lire plus tard, Ajouter à la bibliothèque, Aller à l'artiste, Copier le lien.
+- Sur un artiste : Lecture, Aléatoire, Copier le lien.
+- Fonctionne partout : listes de titres, cartes, meilleur résultat et panneau de recherche.
+
+**Crédits** : un panneau affiche qui a interprété, écrit, composé et produit le titre, avec le rôle de chacun.
+
+Le menu du navigateur (Retour, Recharger…) n'apparaît plus dans Nova, sauf dans les champs de texte.
+
 ## v0.4.2 — 2 décembre 2026
 
 Correctif pour la connexion à Apple Music (« Authorization failed »).

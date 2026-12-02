@@ -64,6 +64,15 @@
       pl.relationships = { tracks: { data: range(20, song) } };
       return { data: [pl] };
     }
+    if ((m = p.match(/\/songs\/so(\d+)\/credits$/))) {
+      const person = (name, roles) => ({ type: 'credit-artists', attributes: { name, roleNames: roles } });
+      return { data: [
+        { type: 'role-categories', attributes: { title: 'INTERPRÉTATION' }, relationships: { 'credit-artists': { data: [person(pick(ARTISTS, Number(m[1])), ['Chant'])] } } },
+        { type: 'role-categories', attributes: { title: 'COMPOSITION ET PAROLES' }, relationships: { 'credit-artists': { data: [person('Paul Van Haver', ['Composition', 'Paroles']), person('Lionel Capouillez', ['Arrangement'])] } } },
+        { type: 'role-categories', attributes: { title: 'PRODUCTION ET INGÉNIERIE AUDIO' }, relationships: { 'credit-artists': { data: [person('Lionel Capouillez', ['Ingénierie de mixage'])] } } },
+      ] };
+    }
+    if (p.startsWith('me/ratings/')) throw Object.assign(new Error('Not found'), { status: 404 });
     if ((m = p.match(/\/songs\/so(\d+)\/artists$/))) {
       const i = Number(m[1]);
       return { data: i % 5 === 0 ? [artist(i), artist(i + 1)] : [artist(i)] };
@@ -96,12 +105,22 @@
   };
 
   const listeners = {};
+  window.mockCalls = []; // actions demandées (file d'attente, bibliothèque, favoris…) pour les tests
   const mk = {
     storefrontId: 'fr', isAuthorized: true, isPlaying: false, nowPlayingItem: null, shuffleMode: 0, volume: 1,
     addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
     play: async () => {}, pause: async () => {}, authorize: async () => {},
     setQueue: async (opts) => console.log('[mock] setQueue', opts),
-    api: { music: async (path, params) => { await new Promise((r) => setTimeout(r, 120)); return { data: route(path, params) }; } },
+    playNext: async (opts) => { window.mockCalls.push(['playNext', opts]); },
+    playLater: async (opts) => { window.mockCalls.push(['playLater', opts]); },
+    api: {
+      music: async (path, params, options) => {
+        await new Promise((r) => setTimeout(r, 120));
+        const method = options?.fetchOptions?.method;
+        if (method) { window.mockCalls.push([method, path, params, options.fetchOptions.body || null]); return { data: {} }; }
+        return { data: route(path, params) };
+      },
+    },
   };
   // Langue : ?lang=en dans l'adresse, ou mockSetLang('en') dans la console pour changer à la volée.
   let lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'fr';
