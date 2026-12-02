@@ -134,11 +134,25 @@ internal sealed class MainForm : Form
             OpenExternal(e.Uri);
         };
         // Les popups apple.com (connexion à l'identifiant Apple) restent dans l'app.
-        core.NewWindowRequested += (_, e) =>
+        // Fenêtres d'apple.com (connexion à l'identifiant Apple) : ouvertes par Nova, au premier plan et suivies
+        // dans le journal. Le reste s'ouvre dans le navigateur par défaut.
+        core.NewWindowRequested += async (_, e) =>
         {
-            if (IsAppleUrl(e.Uri) || e.Uri == "about:blank") return;
-            e.Handled = true;
-            OpenExternal(e.Uri);
+            if (!IsAppleUrl(e.Uri) && e.Uri != "about:blank")
+            {
+                e.Handled = true;
+                OpenExternal(e.Uri);
+                return;
+            }
+            Log.Write($"[connexion] fenêtre demandée : {e.Uri.Split('?')[0]}");
+            var deferral = e.GetDeferral();
+            try
+            {
+                e.NewWindow = await CreatePopupAsync(e.WindowFeatures);
+                e.Handled = true;
+            }
+            catch (Exception ex) { Log.Error("popup", ex); } // à défaut, WebView2 ouvre sa propre fenêtre
+            finally { deferral.Complete(); }
         };
         core.WebMessageReceived += OnWebMessage;
         core.DocumentTitleChanged += (_, _) => UpdateTitle();
@@ -149,6 +163,8 @@ internal sealed class MainForm : Form
             if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited
                 or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
                 BeginInvoke(() => Core?.Reload()); // auto-réparation
+            else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
+                BeginInvoke(Relaunch); // le moteur entier est arrêté (souvent après une mise en veille) : on repart à neuf
         };
         core.WebResourceResponseReceived += (_, e) =>
         {
@@ -167,6 +183,63 @@ internal sealed class MainForm : Form
         BuildMenu();
         ApplyDiscord();
         core.Navigate(StartUrl);
+
+        if (!Log.Healthy) WarnDataFolderBlocked();
+    }
+
+    /// <summary>Le dossier de données refuse les écritures : la connexion à Apple ne pourra pas être enregistrée.</summary>
+    private void WarnDataFolderBlocked()
+    {
+        Notify(L.T("Nova n'arrive pas à enregistrer ses fichiers", "Nova can't save its files"),
+            L.T("La connexion à Apple Music risque d'échouer. Ferme Nova (⋯ → Quitter) puis relance-le. Si ça continue, vérifie ton antivirus.",
+                "Signing in to Apple Music may fail. Quit Nova (⋯ → Quit) and start it again. If it keeps happening, check your antivirus."));
+    }
+
+    /// <summary>Redémarre Nova proprement (la nouvelle instance attend que celle-ci soit fermée).</summary>
+    private void Relaunch()
+    {
+        Log.Write("[webview2] moteur arrêté : redémarrage de Nova");
+        try { Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--relaunch") { UseShellExecute = false }); }
+        catch (Exception ex) { Log.Error("relance", ex); }
+        Quit();
+    }
+
+    /// <summary>Fenêtre de connexion Apple : au-dessus de Nova et centrée, même moteur (même session).</summary>
+    private async Task<CoreWebView2> CreatePopupAsync(CoreWebView2WindowFeatures features)
+    {
+        var size = new Size(
+            features.HasSize ? Math.Clamp((int)features.Width, 420, 1000) : 520,
+            features.HasSize ? Math.Clamp((int)features.Height, 520, 900) : 700);
+        var popup = new Form
+        {
+            Text = "Apple",
+            Icon = AppIcon.Get(32),
+            ShowInTaskbar = false,
+            StartPosition = FormStartPosition.Manual,
+            ClientSize = size,
+            BackColor = Color.White,
+        };
+        var view = new WebView2 { Dock = DockStyle.Fill };
+        popup.Controls.Add(view);
+        popup.HandleCreated += (_, _) => Native.StyleWindow(popup.Handle);
+        popup.Location = new Point(Left + (Width - popup.Width) / 2, Top + Math.Max(0, (Height - popup.Height) / 2));
+        popup.Show(this); // fenêtre « possédée » : toujours au-dessus de Nova
+        popup.FormClosed += (_, _) =>
+        {
+            Log.Write("[connexion] fenêtre fermée");
+            view.Dispose();
+        };
+
+        await view.EnsureCoreWebView2Async(Core!.Environment);
+        var pc = view.CoreWebView2;
+        pc.WindowCloseRequested += (_, _) => popup.Close();
+        pc.DocumentTitleChanged += (_, _) => popup.Text = string.IsNullOrWhiteSpace(pc.DocumentTitle) ? "Apple" : pc.DocumentTitle;
+        pc.NavigationStarting += (_, e) => Log.Write($"[connexion] → {e.Uri.Split('?')[0]}");
+        pc.NavigationCompleted += (_, e) =>
+        {
+            if (!e.IsSuccess) Log.Write($"[connexion] échec de chargement : {e.WebErrorStatus}");
+        };
+        return pc;
     }
 
     /// <summary>Erreurs et avertissements de la page recopiés dans launcher.log.</summary>

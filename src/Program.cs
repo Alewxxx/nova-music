@@ -8,6 +8,12 @@ internal static class Program
         // Une seule instance : la 2e se contente de réveiller la 1re.
         using var mutex = new Mutex(true, @"Local\AppleMusicLauncher.Instance", out bool first);
         using var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\AppleMusicLauncher.Show");
+        // Redémarrage automatique (moteur web arrêté) : on attend que l'ancienne instance se ferme.
+        if (!first && args.Contains("--relaunch"))
+        {
+            try { first = mutex.WaitOne(TimeSpan.FromSeconds(15)); }
+            catch (AbandonedMutexException) { first = true; } // l'ancienne instance s'est arrêtée sans le rendre
+        }
         if (!first)
         {
             showSignal.Set();

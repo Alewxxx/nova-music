@@ -1,5 +1,12 @@
 # Historique des versions
 
+## v0.4.2 — 2 décembre 2026
+
+Correctif pour la connexion à Apple Music (« Authorization failed »).
+- Si le moteur web de Nova s'arrête (souvent après une mise en veille), Nova redémarre tout seul au lieu de rester figé.
+- Si Nova n'arrive plus à enregistrer ses fichiers (journal, session Apple), il le signale par une notification au lieu d'échouer sans rien dire.
+- La fenêtre de connexion Apple est ouverte par Nova : au premier plan, centrée, et chaque étape est notée dans `launcher.log`.
+
 ## v0.4.1 — 30 novembre 2026
 
 - **Version anglaise** : Nova, la Vue Focus, les menus, la zone de notification, les boîtes de dialogue et le bouton Discord. Choix dans ⋯ → Affichage → Langue / Language (Comme Windows, Français, English). Le changement est immédiat, sans redémarrer.
